@@ -2,8 +2,12 @@
 """Extract the sampled families' sequences from the four databases and record every ID.
 
 Emits one FASTA per family, a combined FASTA, and -- the load-bearing output -- `id_registry.tsv`,
-which maps every `universe_id` (the exact header written into the universe) to its `parent_id`,
-`source_type`, `db_layer`, family, coordinates and sequence hash.
+which maps every `universe_id` (the exact header written into the universe) to its `source_id`,
+`parent_id`, `source_type`, `db_layer`, family, coordinates and sequence hash.
+
+`universe_id`s are opaque (`bm0000001`, ...): tools rewrite `/` and read `_<start>_<end>` as a slice,
+so a source id in the universe could come back looking like another record's. The cleaned source id
+is kept in `source_id`.
 
 The registry is the single source of identity for the whole benchmark. POST never infers what a
 sequence is from the text of an ID; it looks it up here. Anything not recorded at this step cannot
@@ -13,6 +17,7 @@ be recovered later.
 import argparse
 import csv
 import hashlib
+import os
 import re
 from pathlib import Path
 
@@ -21,8 +26,12 @@ from Bio.Seq import Seq
 from Bio.SeqRecord import SeqRecord
 
 
+REGISTRY_VERSION = 2
+MAX_UNIVERSE_IDS = 9_999_999
+
 REGISTRY_COLUMNS = [
     "universe_id",
+    "source_id",
     "parent_id",
     "source_type",
     "db_layer",
@@ -33,6 +42,15 @@ REGISTRY_COLUMNS = [
 ]
 
 SLASH_COORD_PATTERN = re.compile(r"/(\d+)-(\d+)$")
+
+# The same filename rule as extract_db_metadata.py's DB_RULES, so the file whose records are
+# counted for min_membership is the file extracted here.
+DB_RULES = {
+    "hamap": (".msa", lambda filename: os.path.splitext(filename)[0]),
+    "ncbifam": (".SEED", lambda filename: filename.split(".")[0]),
+    "panther": (".fasta", lambda filename: os.path.splitext(filename)[0]),
+    "pfam": (".sto", lambda filename: os.path.splitext(filename)[0]),
+}
 
 
 def parse_args():
@@ -84,11 +102,24 @@ def get_db_path(db, paths):
     return paths.get(db.lower())
 
 
-def find_matching_file(folder: Path, dbkey: str):
-    for file in folder.iterdir():
-        if file.is_file() and file.name.split(".")[0] == dbkey:
-            return file
-    return None
+def family_files(folder: Path, db: str):
+    extension, id_from_name = DB_RULES[db]
+    files = {}
+    for file in sorted(folder.iterdir()):
+        if not (file.is_file() and file.name.endswith(extension)):
+            continue
+        family_id = id_from_name(file.name)
+        if family_id in files:
+            raise ValueError(
+                f"Family id {family_id!r} matches more than one alignment file: "
+                f"{files[family_id]} and {file}"
+            )
+        files[family_id] = file
+    return files
+
+
+def universe_id(number: int) -> str:
+    return f"bm{number:07d}"
 
 
 def detect_format(file_path: Path) -> str:
@@ -148,8 +179,23 @@ def parse_records(input_file: Path, fmt: str):
         yield from AlignIO.read(input_file, "stockholm")
 
 
-def convert_family(input_file: Path, fmt: str, output_file: Path):
-    seen_ids = set()
+def check_id_collision(seen, cleaned_id, seq, source_file):
+    """Records whose cleaned ids collide share one id only if their sequences are equal."""
+    if cleaned_id not in seen:
+        seen[cleaned_id] = (seq, source_file)
+        return False
+    first_seq, first_file = seen[cleaned_id]
+    if first_seq != seq:
+        raise ValueError(
+            f"Cleaned id {cleaned_id!r} names two different sequences: "
+            f"in {first_file} and in {source_file}"
+        )
+    return True
+
+
+def convert_family(input_file: Path, fmt: str):
+    """Cleaned, ungapped records of one family; source ids for now, renamed once all are known."""
+    seen_ids = {}
     seen_seqs = set()
     records = []
 
@@ -157,29 +203,24 @@ def convert_family(input_file: Path, fmt: str, output_file: Path):
         clean_seq = ungap(str(record.seq))
         cleaned_id = clean_id(record.id)
 
-        if cleaned_id in seen_ids:
+        if check_id_collision(seen_ids, cleaned_id, clean_seq, input_file):
             continue
         if clean_seq in seen_seqs:
             continue
 
-        seen_ids.add(cleaned_id)
         seen_seqs.add(clean_seq)
         records.append(SeqRecord(Seq(clean_seq), id=cleaned_id, description=""))
-
-    if records:
-        output_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(output_file, "w") as out_f:
-            SeqIO.write(records, out_f, "fasta")
 
     return records
 
 
-def registry_row(record: SeqRecord, db_layer: str, family: str):
-    universe_id = record.id
+def registry_row(universe_id: str, record: SeqRecord, db_layer: str, family: str):
+    source_id = record.id
     seq = str(record.seq)
-    parent_id, coords = split_parent_coords(universe_id)
+    parent_id, coords = split_parent_coords(source_id)
     return {
         "universe_id": universe_id,
+        "source_id": source_id,
         "parent_id": parent_id,
         "source_type": "family",
         "db_layer": db_layer,
@@ -192,6 +233,7 @@ def registry_row(record: SeqRecord, db_layer: str, family: str):
 
 def write_registry(path: Path, rows, seed=None):
     with open(path, "w", newline="") as handle:
+        handle.write(f"# registry_version={REGISTRY_VERSION}\n")
         if seed is not None:
             handle.write(f"# seed={seed}\n")
         writer = csv.DictWriter(handle, fieldnames=REGISTRY_COLUMNS, delimiter="\t")
@@ -217,13 +259,10 @@ def main():
 
     output_base = Path(args.output_folder)
     updated_metadata = []
-    final_records = []
-    registry_rows = []
-    seen_ids = {}
-    seen_seqs = {}
-    total_count = 0
-    name_dups = 0
-    seq_dups = 0
+    families = []
+    files_by_db = {
+        db: family_files(path, db) for db, path in db_paths.items() if db in DB_RULES
+    }
 
     with (
         open(args.metadata_file, newline="") as metadata_handle,
@@ -243,11 +282,11 @@ def main():
             ipr_id = row["interpro_id"]
             base_path = get_db_path(db, db_paths)
 
-            if base_path is None:
+            if base_path is None or db not in DB_RULES:
                 log.write(f"[SKIPPED] Unknown DB type '{db}' for IPR {ipr_id}\n")
                 continue
 
-            matching_file = find_matching_file(base_path, dbkey)
+            matching_file = files_by_db[db].get(dbkey)
             if not matching_file:
                 # The database name, not base_path: the caller stages these directories under
                 # generated names, so logging the path would make the report depend on staging.
@@ -260,56 +299,100 @@ def main():
                 continue
 
             output_file = output_base / db / f"{dbkey}.faa"
-            records = convert_family(matching_file, fmt, output_file)
+            records = convert_family(matching_file, fmt)
             row["protein_count"] = len(records)
             updated_metadata.append(row)
+            families.append((db, dbkey, matching_file, output_file, records))
             log.write(
                 f"[OK] Converted {dbkey} from {fmt.upper()} to {output_file} ({len(records)} unique)\n"
             )
 
+        # Collisions across families fail before any id is handed out.
+        seen_ids = {}
+        for _db, _dbkey, matching_file, _output_file, records in families:
+            for record in records:
+                check_id_collision(seen_ids, record.id, str(record.seq), matching_file)
+
+        # Ids in sorted (db_layer, family, source_id) order, so the numbering does not depend on
+        # the metadata row order; a source id shared by two families keeps its first number.
+        id_map = {}
+        first_seen = {}
+        for db, dbkey, source_id in sorted(
+            (db, dbkey, record.id)
+            for db, dbkey, _file, _out, records in families
+            for record in records
+        ):
+            if source_id not in id_map:
+                id_map[source_id] = universe_id(len(id_map) + 1)
+                first_seen[source_id] = (db, dbkey)
+        if len(id_map) > MAX_UNIVERSE_IDS:
+            raise ValueError(
+                f"{len(id_map)} family sequences exceed the {MAX_UNIVERSE_IDS} universe ids"
+            )
+
+        records_by_id = {}
+        seen_seqs = {}
+        total_count = 0
+        shared_ids = 0
+        seq_dups = 0
+        for db, dbkey, _file, output_file, records in families:
+            renamed = [
+                SeqRecord(record.seq, id=id_map[record.id], description="")
+                for record in records
+            ]
+            if renamed:
+                output_file.parent.mkdir(parents=True, exist_ok=True)
+                with open(output_file, "w") as out_f:
+                    SeqIO.write(renamed, out_f, "fasta")
+
             for record in records:
                 total_count += 1
-                seq = str(record.seq)
-
-                if record.id in seen_ids:
-                    name_dups += 1
+                uid = id_map[record.id]
+                if (db, dbkey) != first_seen[record.id]:
+                    shared_ids += 1
                     log.write(
-                        f"Duplicate name removed from combined FASTA: {record.id} in {output_file.name} "
-                        f"(first seen in {seen_ids[record.id]})\n"
+                        f"Shared id {uid} ({record.id}) in {output_file.name} "
+                        f"(first in {first_seen[record.id][1]}.faa)\n"
                     )
                     continue
-                seen_ids[record.id] = output_file.name
-
+                seq = str(record.seq)
                 if seq in seen_seqs:
                     seq_dups += 1
-                    original_id, original_file = seen_seqs[seq]
                     log.write(
-                        f"Duplicate sequence retained with distinct name: {record.id} in {output_file.name} "
-                        f"(same as {original_id} from {original_file})\n"
+                        f"Duplicate sequence retained with distinct name: {uid} ({record.id}) "
+                        f"in {output_file.name} (same as {seen_seqs[seq]})\n"
                     )
                 else:
-                    seen_seqs[seq] = (record.id, output_file.name)
-
-                final_records.append(record)
-                registry_rows.append(registry_row(record, db, dbkey))
+                    seen_seqs[seq] = uid
+                records_by_id[uid] = registry_row(uid, record, db, dbkey), record
 
         with open(args.updated_metadata_file, "w", newline="") as out_meta:
             writer = csv.DictWriter(out_meta, fieldnames=fieldnames)
             writer.writeheader()
             writer.writerows(updated_metadata)
 
+        ordered = [records_by_id[uid] for uid in sorted(records_by_id)]
         combined_fasta = Path(args.combined_fasta)
         with open(combined_fasta, "w") as out_fasta:
-            SeqIO.write(final_records, out_fasta, "fasta")
+            SeqIO.write(
+                [
+                    SeqRecord(record.seq, id=row["universe_id"], description="")
+                    for row, record in ordered
+                ],
+                out_fasta,
+                "fasta",
+            )
 
-        write_registry(Path(args.id_registry), registry_rows, args.seed)
+        write_registry(Path(args.id_registry), [row for row, _ in ordered], args.seed)
         Path(args.combined_db_sha256).write_text(f"{sha256_file(combined_fasta)}\n")
 
         log.write("\nSummary:\n")
         log.write(f"Total sequences found: {total_count}\n")
-        log.write(f"Duplicates by cleaned name (removed): {name_dups}\n")
+        log.write(
+            f"Shared ids (same cleaned id and sequence in two families): {shared_ids}\n"
+        )
         log.write(f"Duplicates by sequence (logged only): {seq_dups}\n")
-        log.write(f"Unique sequences written: {len(final_records)}\n")
+        log.write(f"Unique sequences written: {len(ordered)}\n")
         log.write(f"Final deduplicated FASTA written to: {combined_fasta}\n")
 
     print(f"[DONE] Sampled FASTA written to {output_base}")

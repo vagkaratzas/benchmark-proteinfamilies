@@ -64,4 +64,99 @@ nextflow_process {
 
     }
 
+
+    // `A.B/1-8` (Pfam) and `A_B/1-8` (PANTHER) clean to one id with one sequence: they share one
+    // universe_id, numbered in sorted (db_layer, family, source_id) order, not metadata order.
+    test("collisions - cleaned ids collide, equal sequences - one shared opaque id") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/collisions/sampled_metadata.csv", checkIfExists: true)
+                input[1] = [
+                    [ 'panther', 'pfam' ],
+                    [
+                        file(params.fixture_dir + "/collisions/panther_same", checkIfExists: true),
+                        file(params.fixture_dir + "/collisions/pfam", checkIfExists: true)
+                    ]
+                ]
+                input[2] = 7
+                """
+            }
+        }
+
+        then {
+            def registry = path(process.out.registry[0]).readLines()
+            def fasta_dir = process.out.fasta_folder[0]
+            assertAll(
+                { assert process.success },
+                { assert registry[0] == "# registry_version=2" },
+                { assert registry.findAll { it.startsWith("bm") }.collect { it.split("\t")[0..1] } == [
+                    [ "bm0000001", "A_B/1-8" ],
+                    [ "bm0000002", "panther_only" ],
+                    [ "bm0000003", "pfam_only/1-6" ]
+                ] },
+                { assert path(fasta_dir + "/pfam/PF00001.faa").readLines().findAll { it.startsWith(">") } == [ ">bm0000001", ">bm0000003" ] },
+                { assert path(fasta_dir + "/panther/PTHR00001.faa").readLines().findAll { it.startsWith(">") } == [ ">bm0000001", ">bm0000002" ] },
+                { assert path(process.out.fasta[0]).readLines().findAll { it.startsWith(">") } == [ ">bm0000001", ">bm0000002", ">bm0000003" ] }
+            )
+        }
+
+    }
+
+    test("collisions - cleaned ids collide, different sequences - fails naming both files") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/collisions/sampled_metadata.csv", checkIfExists: true)
+                input[1] = [
+                    [ 'panther', 'pfam' ],
+                    [
+                        file(params.fixture_dir + "/collisions/panther_diff", checkIfExists: true),
+                        file(params.fixture_dir + "/collisions/pfam", checkIfExists: true)
+                    ]
+                ]
+                input[2] = 7
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("PF00001.sto") },
+                { assert output.contains("PTHR00001.fasta") }
+            )
+        }
+
+    }
+
+    test("collisions - two NCBIFAM versions of one key - fails naming both files") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
+                input[1] = [
+                    [ 'ncbifam' ],
+                    [ file(params.fixture_dir + "/collisions/ncbifam_two_versions", checkIfExists: true) ]
+                ]
+                input[2] = 7
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("NF000001.1.SEED") },
+                { assert output.contains("NF000001.2.SEED") }
+            )
+        }
+
+    }
+
 }

@@ -48,11 +48,17 @@ mgnifams sequences, leaving Jaccard at 0.0 against every family — reported as 
 PRE therefore writes `id_registry.tsv`:
 
 ```
-universe_id  parent_id  source_type  db_layer  family  coords  ungapped_len  seq_sha1
+# registry_version=2
+universe_id  source_id  parent_id  source_type  db_layer  family  coords  ungapped_len  seq_sha1
 ```
 
 - `universe_id` — the exact header in `combined_decoy.faa` (what tools were fed). **This is the
-  comparison key for every metric.**
+  comparison key for every metric.** Opaque, `bm<7 digits>`: families numbered in sorted
+  `(db_layer, family, source_id)` order, then decoys in sorted `source_id` order. Tools rewrite `/`
+  to `_` and read `_<start>_<end>` as a slice, so a source id in the universe could come back
+  looking like another record's; an opaque id has no suffix to rewrite.
+- `source_id` — the cleaned source header (`.|=` -> `_`). Two records whose cleaned ids collide
+  share one `universe_id` only if their ungapped sequences are equal; otherwise PRE fails.
 - `parent_id` — protein accession. **Reporting only. Never a scoring key** — collapsing to the
   protein merges two unrelated curated domains of the same protein across families and inflates
   scores.
@@ -279,7 +285,10 @@ into five from one that merges five into one. Therefore:
 NCBIFAM has two family ID formats (`TIGRxxxxx`, `NFxxxxxx`) **and** two alignment formats. Its `.SEED`
 files are Stockholm _or_ FASTA, and its family id is derived with `fname.split(".")[0]`, **not**
 `splitext` — so `NF000001.1.SEED` must yield `NF000001`. The other three databases use `splitext`.
-`bin/extract_db_metadata.py` preserves this; `tests/test_extract_db_metadata.py` pins it.
+`bin/extract_db_metadata.py` preserves this; `tests/test_extract_db_metadata.py` pins it. Two
+versions of one family (`NF000001.1.SEED`, `NF000001.2.SEED`) share the key, so PRE fails naming
+both. `prepare_benchmark_fasta.py` mirrors the same rule table, so the file counted is the file
+extracted.
 
 ## Testing
 

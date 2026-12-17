@@ -41,9 +41,9 @@ POST takes a samplesheet of many runs instead of one run's paths:
 
 ### Added
 
-- `id_registry.tsv` and `universe.sha256` from PRE. Registry columns: `universe_id, parent_id,
-source_type, db_layer, family, coords, ungapped_len, seq_sha1`. `universe_id` is the comparison
-  key for every metric.
+- `id_registry.tsv` and `universe.sha256` from PRE. Registry columns: `universe_id, source_id,
+parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under a
+  `# registry_version=2` header. `universe_id` is the comparison key for every metric.
 - `bin/benchmark_ids.py` — resolves observed IDs via a forward alias index plus an unordered
   coordinate lattice, disambiguating on the observed sequence when candidates tie. Ambiguity is a
   first-class status.
@@ -81,6 +81,11 @@ source_type, db_layer, family, coords, ungapped_len, seq_sha1`. `universe_id` is
 - Four `EXTRACT_*_METADATA` modules merged into one parameterised `EXTRACT_DB_METADATA`.
 - Workflows split into `DOWNLOAD_DBS`, `GENERATE_DECOYS`, `SCORE_SAMPLES`, `REPORT_BENCHMARK`.
 - Decoy headers cleaned like family headers, so the universe is uniformly pipe-free.
+- Universe ids are opaque (`bm0000001`, ...), in `combined_decoy.faa`, `combined_db.faa` and
+  `sampled_fasta/`; the cleaned source header moves to the new registry column `source_id`.
+  proteinfamilies 3.0.0 rewrites `/` to `_` in ids, and mgnifam then reads `_<start>_<end>` as a
+  slice, so a source id could come back naming another record. Families are numbered in sorted
+  `(db_layer, family, source_id)` order, decoys after them in sorted `source_id` order.
 
 ### Fixed
 
@@ -95,6 +100,12 @@ source_type, db_layer, family, coords, ungapped_len, seq_sha1`. `universe_id` is
 - `convert_sampled_to_fasta.py` deduped on the raw record ID while writing the cleaned one, so `A.B`
   and `A|B` both emitted `A_B` — duplicate universe IDs.
 - DIAMOND `makedb` was pinned to 2.1.8 while `blastp` was on 2.1.11.
+- Two records whose cleaned ids collide (`A.B/1-40` and `A_B/1-40`), among families, among decoys,
+  or a decoy against a family, kept the first sequence and dropped the other silently; now they
+  share one id only if their sequences are equal, and PRE fails otherwise, naming both.
+- A family key matching two alignment files (`NF000001.1.SEED` and `NF000001.2.SEED`) was counted
+  twice, with the membership filter keeping the last count, and extraction read either file; PRE
+  now fails naming both.
 
 ## v1.0.0 - 2026-04-03
 

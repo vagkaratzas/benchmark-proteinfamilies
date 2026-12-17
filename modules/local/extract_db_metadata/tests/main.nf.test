@@ -54,4 +54,55 @@ nextflow_process {
 
     }
 
+
+    // Two releases of one NCBIFAM family share the key NF000001. The membership filter keeps the
+    // last count it reads, so the family could pass or vanish on the wrong file's count.
+    test("collisions - two NCBIFAM versions of one key - fails naming both files") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of(
+                    [ [ id:'ncbifam', db_type:'ncbifam' ], file(params.fixture_dir + "/collisions/ncbifam_two_versions", checkIfExists: true) ]
+                )
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("NF000001.1.SEED") },
+                { assert output.contains("NF000001.2.SEED") }
+            )
+        }
+
+    }
+
+    // The last version holds one record, under any min_membership: before, the filter would have
+    // dropped the family silently.
+    test("collisions - two NCBIFAM versions, last count low - fails naming both files") {
+
+        when {
+            process {
+                """
+                input[0] = channel.of(
+                    [ [ id:'ncbifam', db_type:'ncbifam' ], file(params.fixture_dir + "/collisions/ncbifam_two_versions_last_low", checkIfExists: true) ]
+                )
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("NF000001.1.SEED") },
+                { assert output.contains("NF000001.2.SEED") }
+            )
+        }
+
+    }
+
 }

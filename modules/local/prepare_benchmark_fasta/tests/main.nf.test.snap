@@ -84,10 +84,10 @@
                 "0": [
                     [
                         [
-                            "PTHR00001.faa:md5,730ebb2ac2fbeea1d2be77c777cc7dbb"
+                            "PTHR00001.faa:md5,93ab5b5eb05d42e698690fdc5ad6b575"
                         ],
                         [
-                            "PF00001.faa:md5,0b5a03923319608a4e6b548a59083ca7"
+                            "PF00001.faa:md5,f98762fdca8fa301eb187c255a274aca"
                         ]
                     ]
                 ],
@@ -95,16 +95,16 @@
                     "updated_sampled_metadata.csv:md5,5dbf846da52844d041937197fc53400c"
                 ],
                 "2": [
-                    "combined_db.faa:md5,a01dac643ca128c711fded53a2239110"
+                    "combined_db.faa:md5,f5f975837ec31b2b2c5bfaa022980c00"
                 ],
                 "3": [
-                    "id_registry.tsv:md5,42effca457b5c4f3a1dcdf5bae424c6c"
+                    "id_registry.tsv:md5,7a66ba1e8b25a3650b71528e728f2384"
                 ],
                 "4": [
-                    "combined_db.sha256:md5,e340f6f50cd58b46d5179f21e24a3786"
+                    "combined_db.sha256:md5,67baae96b4e29b531a0514c5908d64f3"
                 ],
                 "5": [
-                    "log.txt:md5,c49df662f713c81bd3584178bc36d536"
+                    "log.txt:md5,18bfa999b65bda1d1fa1d99cb97d266f"
                 ],
                 "6": [
                     [
@@ -121,29 +121,29 @@
                     ]
                 ],
                 "combined_db_sha256": [
-                    "combined_db.sha256:md5,e340f6f50cd58b46d5179f21e24a3786"
+                    "combined_db.sha256:md5,67baae96b4e29b531a0514c5908d64f3"
                 ],
                 "fasta": [
-                    "combined_db.faa:md5,a01dac643ca128c711fded53a2239110"
+                    "combined_db.faa:md5,f5f975837ec31b2b2c5bfaa022980c00"
                 ],
                 "fasta_folder": [
                     [
                         [
-                            "PTHR00001.faa:md5,730ebb2ac2fbeea1d2be77c777cc7dbb"
+                            "PTHR00001.faa:md5,93ab5b5eb05d42e698690fdc5ad6b575"
                         ],
                         [
-                            "PF00001.faa:md5,0b5a03923319608a4e6b548a59083ca7"
+                            "PF00001.faa:md5,f98762fdca8fa301eb187c255a274aca"
                         ]
                     ]
                 ],
                 "log": [
-                    "log.txt:md5,c49df662f713c81bd3584178bc36d536"
+                    "log.txt:md5,18bfa999b65bda1d1fa1d99cb97d266f"
                 ],
                 "metadata": [
                     "updated_sampled_metadata.csv:md5,5dbf846da52844d041937197fc53400c"
                 ],
                 "registry": [
-                    "id_registry.tsv:md5,42effca457b5c4f3a1dcdf5bae424c6c"
+                    "id_registry.tsv:md5,7a66ba1e8b25a3650b71528e728f2384"
                 ],
                 "versions_biopython": [
                     [
@@ -161,10 +161,10 @@
                 ]
             }
         ],
-        "timestamp": "2026-07-11T09:04:03.016755419",
+        "timestamp": "2026-12-17T10:27:13.165471914",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.4"
+            "nextflow": "26.10.7"
         }
     }
 }

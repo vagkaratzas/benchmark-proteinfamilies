@@ -74,22 +74,36 @@ def count_sequences(path):
     return count_fasta_records(path)
 
 
-def write_metadata(input_folder, output_file, db_type):
+def family_files(input_folder, db_type):
+    """Map each family id to its one alignment file; prepare_benchmark_fasta.py mirrors this rule."""
     rule = DB_RULES[db_type]
-    extension = rule["extension"]
-    id_from_name = rule["id_from_name"]
+    files = {}
+    for filename in sorted(os.listdir(input_folder)):
+        if not filename.endswith(rule["extension"]):
+            continue
+        file_path = Path(input_folder) / filename
+        family_id = rule["id_from_name"](filename)
+        # Two releases of one NCBIFAM family (NF000001.1.SEED, NF000001.2.SEED) share a key: the
+        # filter would keep the last count and extraction could read the other file.
+        if family_id in files:
+            raise ValueError(
+                f"Family id {family_id!r} matches more than one alignment file: "
+                f"{files[family_id]} and {file_path}"
+            )
+        files[family_id] = file_path
+    return files
+
+
+def write_metadata(input_folder, output_file, db_type):
+    files = family_files(input_folder, db_type)
 
     with Path(output_file).open("w") as out:
         out.write("id\tnum_proteins\n")
-        for filename in sorted(os.listdir(input_folder)):
-            if not filename.endswith(extension):
-                continue
-            file_path = Path(input_folder) / filename
+        for family_id, file_path in files.items():
             try:
-                family_id = id_from_name(filename)
                 out.write(f"{family_id}\t{count_sequences(file_path)}\n")
             except Exception as exc:
-                print(f"Skipping {filename}: {exc}")
+                print(f"Skipping {file_path.name}: {exc}")
 
 
 def parse_args():
