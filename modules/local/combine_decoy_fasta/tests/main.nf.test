@@ -29,7 +29,9 @@ nextflow_process {
                     process.out.universe_sha256,
                     process.out.findAll { key, val -> key.startsWith("versions") }
                 ).match() },
-                { assert path(process.out.log[0]).readLines().isEmpty() }
+                { assert path(process.out.log[0]).readLines().isEmpty() },
+                // The input registry is staged as a symlink, so a write through it lands here.
+                { assert !path("${projectDir}/assets/fixtures/pre/id_registry.tsv").text.contains("decoy") }
             )
         }
 

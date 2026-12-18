@@ -9,7 +9,7 @@
                     "combined_decoy.faa:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "2": [
-                    "id_registry.tsv:md5,b9664f21697ec20cc53af70c42770d12"
+                    "id_registry.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "3": [
                     "universe.sha256:md5,d41d8cd98f00b204e9800998ecf8427e"
@@ -35,7 +35,7 @@
                     "combined_decoy_log.txt:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "registry": [
-                    "id_registry.tsv:md5,b9664f21697ec20cc53af70c42770d12"
+                    "id_registry.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "universe_sha256": [
                     "universe.sha256:md5,d41d8cd98f00b204e9800998ecf8427e"
@@ -56,7 +56,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-12-17T10:26:19.696592861",
+        "timestamp": "2026-12-18T13:49:30.283130319",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
