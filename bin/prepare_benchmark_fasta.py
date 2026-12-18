@@ -181,21 +181,19 @@ def parse_records(input_file: Path, fmt: str):
 
 def check_id_collision(seen, cleaned_id, seq, source_file):
     """Records whose cleaned ids collide share one id only if their sequences are equal."""
-    if cleaned_id not in seen:
-        seen[cleaned_id] = (seq, source_file)
-        return False
-    first_seq, first_file = seen[cleaned_id]
+    first_seq, first_file = seen.setdefault(cleaned_id, (seq, source_file))
     if first_seq != seq:
         raise ValueError(
             f"Cleaned id {cleaned_id!r} names two different sequences: "
             f"in {first_file} and in {source_file}"
         )
-    return True
 
 
-def convert_family(input_file: Path, fmt: str):
-    """Cleaned, ungapped records of one family; source ids for now, renamed once all are known."""
-    seen_ids = {}
+def convert_family(input_file: Path, fmt: str, seen_ids):
+    """Cleaned, ungapped records of one family; source ids for now, renamed once all are known.
+
+    `seen_ids` is shared by all families.
+    """
     seen_seqs = set()
     records = []
 
@@ -203,8 +201,8 @@ def convert_family(input_file: Path, fmt: str):
         clean_seq = ungap(str(record.seq))
         cleaned_id = clean_id(record.id)
 
-        if check_id_collision(seen_ids, cleaned_id, clean_seq, input_file):
-            continue
+        # Before the sequence dedup, which would hide a collision on a record it drops.
+        check_id_collision(seen_ids, cleaned_id, clean_seq, input_file)
         if clean_seq in seen_seqs:
             continue
 
@@ -260,6 +258,7 @@ def main():
     output_base = Path(args.output_folder)
     updated_metadata = []
     families = []
+    seen_ids = {}
     files_by_db = {
         db: family_files(path, db) for db, path in db_paths.items() if db in DB_RULES
     }
@@ -299,19 +298,13 @@ def main():
                 continue
 
             output_file = output_base / db / f"{dbkey}.faa"
-            records = convert_family(matching_file, fmt)
+            records = convert_family(matching_file, fmt, seen_ids)
             row["protein_count"] = len(records)
             updated_metadata.append(row)
-            families.append((db, dbkey, matching_file, output_file, records))
+            families.append((db, dbkey, output_file, records))
             log.write(
                 f"[OK] Converted {dbkey} from {fmt.upper()} to {output_file} ({len(records)} unique)\n"
             )
-
-        # Collisions across families fail before any id is handed out.
-        seen_ids = {}
-        for _db, _dbkey, matching_file, _output_file, records in families:
-            for record in records:
-                check_id_collision(seen_ids, record.id, str(record.seq), matching_file)
 
         # Ids in sorted (db_layer, family, source_id) order, so the numbering does not depend on
         # the metadata row order; a source id shared by two families keeps its first number.
@@ -319,7 +312,7 @@ def main():
         first_seen = {}
         for db, dbkey, source_id in sorted(
             (db, dbkey, record.id)
-            for db, dbkey, _file, _out, records in families
+            for db, dbkey, _out, records in families
             for record in records
         ):
             if source_id not in id_map:
@@ -335,7 +328,7 @@ def main():
         total_count = 0
         shared_ids = 0
         seq_dups = 0
-        for db, dbkey, _file, output_file, records in families:
+        for db, dbkey, output_file, records in families:
             renamed = [
                 SeqRecord(record.seq, id=id_map[record.id], description="")
                 for record in records

@@ -133,6 +133,37 @@ nextflow_process {
 
     }
 
+    // `A.B/1-8` repeats the sequence of `other/1-8`, so the within-family dedup drops it; its
+    // collision with PANTHER's `A_B/1-8` must still fail.
+    test("collisions - colliding record is a sequence duplicate in its family - fails naming both files") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/collisions/sampled_metadata.csv", checkIfExists: true)
+                input[1] = [
+                    [ 'panther', 'pfam' ],
+                    [
+                        file(params.fixture_dir + "/collisions/panther_diff", checkIfExists: true),
+                        file(params.fixture_dir + "/collisions/pfam_masked", checkIfExists: true)
+                    ]
+                ]
+                input[2] = 7
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("PF00001.sto") },
+                { assert output.contains("PTHR00001.fasta") }
+            )
+        }
+
+    }
+
     test("collisions - two NCBIFAM versions of one key - fails naming both files") {
 
         when {
