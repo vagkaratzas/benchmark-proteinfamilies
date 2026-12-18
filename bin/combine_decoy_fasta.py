@@ -222,20 +222,20 @@ def combine_fastas(
     for record in SeqIO.parse(families_fasta, "fasta"):
         add_family_record(record.id, ungap(str(record.seq)))
 
-    missing_registry_ids = set(family_sequences) - set(registry_by_id)
-    if missing_registry_ids:
-        missing = ", ".join(sorted(missing_registry_ids)[:20])
+    kept_family_rows = []
+    mismatched = []
+    for name, seq in family_sequences.items():
+        row = registry_by_id.get(name, {})
+        if row.get("source_type") == "family" and row["seq_sha1"] == sha1_of(seq):
+            kept_family_rows.append(row)
+        else:
+            mismatched.append(name)
+    if mismatched:
         raise ValueError(
-            "Family FASTA contains universe_id values missing from id_registry.tsv: "
-            f"{missing}"
+            "Family FASTA records without a family row of the same sequence in "
+            f"id_registry.tsv: {', '.join(sorted(mismatched)[:20])}"
         )
 
-    kept_family_rows = [
-        registry_by_id[universe_id]
-        for universe_id in family_sequences
-        if universe_id in registry_by_id
-        and registry_by_id[universe_id].get("source_type") == "family"
-    ]
     family_numbers = []
     for row in kept_family_rows:
         match = UNIVERSE_ID_PATTERN.match(row["universe_id"])
