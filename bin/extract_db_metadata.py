@@ -79,9 +79,9 @@ def family_files(input_folder, db_type):
     rule = DB_RULES[db_type]
     files = {}
     for filename in sorted(os.listdir(input_folder)):
-        if not filename.endswith(rule["extension"]):
-            continue
         file_path = Path(input_folder) / filename
+        if not (file_path.is_file() and filename.endswith(rule["extension"])):
+            continue
         family_id = rule["id_from_name"](filename)
         # Two releases of one NCBIFAM family (NF000001.1.SEED, NF000001.2.SEED) share a key: the
         # filter would keep the last count and extraction could read the other file.

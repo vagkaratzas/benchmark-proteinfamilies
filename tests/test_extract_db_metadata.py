@@ -15,6 +15,13 @@ EXPECTED = REPO / "assets" / "fixtures" / "expected"
 SCRIPT = REPO / "bin" / "extract_db_metadata.py"
 
 
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, REPO / "bin" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 class ExtractDbMetadataTest(unittest.TestCase):
     def test_new_extractor_matches_old_per_database_outputs(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -63,14 +70,6 @@ class ExtractDbMetadataTest(unittest.TestCase):
             self.assertNotIn("NF000001.1", rows)
 
     def test_extraction_uses_the_counting_filename_rule(self):
-        def load(name):
-            spec = importlib.util.spec_from_file_location(
-                name, REPO / "bin" / f"{name}.py"
-            )
-            module = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(module)
-            return module
-
         counting = load("extract_db_metadata").DB_RULES
         extraction = load("prepare_benchmark_fasta").DB_RULES
         self.assertEqual(set(counting), set(extraction))
@@ -80,6 +79,19 @@ class ExtractDbMetadataTest(unittest.TestCase):
             self.assertEqual(extension, counting[db]["extension"])
             for name in names:
                 self.assertEqual(id_from_name(name), counting[db]["id_from_name"](name))
+
+    def test_a_directory_named_like_an_alignment_is_not_a_family_file(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            seed = Path(tmpdir) / "NF000001.1.SEED"
+            seed.write_text(">a\nMKVLAAG\n")
+            (Path(tmpdir) / "NF000001.2.SEED").mkdir()
+            expected = {"NF000001": seed}
+            counting = load("extract_db_metadata").family_files(tmpdir, "ncbifam")
+            extraction = load("prepare_benchmark_fasta").family_files(
+                Path(tmpdir), "ncbifam"
+            )
+            self.assertEqual(counting, expected)
+            self.assertEqual(extraction, expected)
 
 
 if __name__ == "__main__":
