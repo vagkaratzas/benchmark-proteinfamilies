@@ -184,7 +184,7 @@ and `pipeline_completion`.
 - `bin/` — 23 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 6 Python test files (10 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 6 Python test files (12 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -296,7 +296,7 @@ extracted.
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 51 nf-tests: 2 per local module (real + stub) plus the 3 workflow stubs.
+# 62 nf-tests: real + stub per local module, id-collision cases, 3 workflow stubs and 2 real PRE runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.
