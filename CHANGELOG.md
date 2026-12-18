@@ -66,7 +66,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 62 nf-tests, 12 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 62 nf-tests, 18 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - Versions collected on the `versions` topic into `pipeline_info/software_versions.yml`.
 - `nextflow lint` as a `pre-commit` hook.

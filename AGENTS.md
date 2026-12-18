@@ -184,7 +184,7 @@ and `pipeline_completion`.
 - `bin/` — 23 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 6 Python test files (12 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 8 Python test files (18 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 

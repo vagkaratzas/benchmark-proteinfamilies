@@ -13,6 +13,7 @@ from pathlib import Path
 
 
 ACCESSION_RE = re.compile(r"^#=GF\s+AC\s+(\S+)")
+PFAM_ACCESSION_RE = re.compile(r"PF\d{5,}(\.\d+)?")
 
 
 def open_text(path):
@@ -21,12 +22,21 @@ def open_text(path):
     return Path(path).open(encoding="utf-8")
 
 
-def flush_entry(lines, accession, output_dir):
+def flush_entry(lines, accession, output_dir, written):
     if not lines:
         return 0
     if not accession:
         raise ValueError("Pfam seed entry is missing a #=GF AC accession line")
+    # The accession becomes a file name.
+    if not PFAM_ACCESSION_RE.fullmatch(accession):
+        raise ValueError(f"Not a Pfam accession: {accession!r}")
     family = accession.split(".")[0]
+    if family in written:
+        raise ValueError(
+            f"Family id {family!r} names more than one Pfam seed entry: "
+            f"{written[family]} and {accession}"
+        )
+    written[family] = accession
     output_path = output_dir / f"{family}.sto"
     output_path.write_text("".join(lines), encoding="utf-8")
     return 1
@@ -36,6 +46,7 @@ def split_seed(input_path, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
     lines = []
     accession = None
+    written = {}
     count = 0
 
     with open_text(input_path) as handle:
@@ -45,12 +56,12 @@ def split_seed(input_path, output_dir):
             if match:
                 accession = match.group(1)
             if line.strip() == "//":
-                count += flush_entry(lines, accession, output_dir)
+                count += flush_entry(lines, accession, output_dir, written)
                 lines = []
                 accession = None
 
     if lines:
-        count += flush_entry(lines, accession, output_dir)
+        count += flush_entry(lines, accession, output_dir, written)
     return count
 
 
