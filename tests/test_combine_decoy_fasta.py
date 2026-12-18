@@ -53,6 +53,14 @@ class CombineDecoyFastaTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bm0000002"):
                 self.combine(families, [first, second], [("sp|P1|X", "MEEE")])
 
+    def test_one_id_with_two_sequences_fails(self):
+        rows = [family_row("bm0000001", "fam_a", "MAAA")]
+        decoys = [("sp|P1|X", "MEEE")]
+        with self.assertRaisesRegex(ValueError, "without a family row"):
+            self.combine([("bm0000001", "MAAA"), ("bm0000001", "MCCC")], rows, decoys)
+        with self.assertRaisesRegex(ValueError, "Repeated universe_id"):
+            self.combine([("bm0000001", "MAAA")], rows * 2, decoys)
+
     def test_a_decoy_equal_to_a_family_record_is_dropped_not_a_parent_leak(self):
         rows = self.combine(
             [("bm0000001", "MAAA")],

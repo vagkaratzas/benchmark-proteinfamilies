@@ -179,7 +179,11 @@ def combine_fastas(
     log_file,
 ):
     comments, registry_rows = read_registry(Path(id_registry))
-    registry_by_id = {row["universe_id"]: row for row in registry_rows}
+    registry_by_id = {}
+    for row in registry_rows:
+        if row["universe_id"] in registry_by_id:
+            raise ValueError(f"Repeated universe_id in registry: {row['universe_id']}")
+        registry_by_id[row["universe_id"]] = row
 
     family_sequences = {}
     seq_to_name = {}
@@ -219,17 +223,16 @@ def combine_fastas(
         seq_to_source[seq] = "decoy"
         return True
 
-    for record in SeqIO.parse(families_fasta, "fasta"):
-        add_family_record(record.id, ungap(str(record.seq)))
-
     kept_family_rows = []
-    mismatched = []
-    for name, seq in family_sequences.items():
-        row = registry_by_id.get(name, {})
-        if row.get("source_type") == "family" and row["seq_sha1"] == sha1_of(seq):
+    mismatched = set()
+    for record in SeqIO.parse(families_fasta, "fasta"):
+        seq = ungap(str(record.seq))
+        row = registry_by_id.get(record.id, {})
+        # Before the name dedup, which would hide a second sequence under one id.
+        if row.get("source_type") != "family" or row["seq_sha1"] != sha1_of(seq):
+            mismatched.add(record.id)
+        elif add_family_record(record.id, seq):
             kept_family_rows.append(row)
-        else:
-            mismatched.append(name)
     if mismatched:
         raise ValueError(
             "Family FASTA records without a family row of the same sequence in "
