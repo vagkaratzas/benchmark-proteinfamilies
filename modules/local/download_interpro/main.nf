@@ -19,8 +19,8 @@ process DOWNLOAD_INTERPRO {
 
     script:
     """
-    curl -fL --retry 3 -o ParentChildTreeFile.txt ${params.interpro_hierarchy_latest_link}
-    curl -fL --retry 3 -o interpro.xml.gz ${params.interpro_mapping_latest_link}
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o ParentChildTreeFile.txt '${params.interpro_hierarchy_latest_link}'
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o interpro.xml.gz '${params.interpro_mapping_latest_link}'
     test -s ParentChildTreeFile.txt
     test -s interpro.xml.gz
     """

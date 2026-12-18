@@ -39,7 +39,7 @@ interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
 interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
 hamap_db              = '/path/to/hamap/hamap_alignments'
 ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
-panther_db            = '/path/to/panther/msa/PANTHER19.0_fasta'
+panther_db            = '/path/to/panther/msa/PANTHER20.0_fasta'
 pfam_db               = '/path/to/pfam/37.2/seed/alignments'
 swissprot_db          = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
 ```
@@ -60,6 +60,9 @@ nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results2 -pr
     --pfam_db results/pre/databases/pfam \
     --hamap_db results/pre/databases/hamap_alignments
 ```
+
+HAMAP is skipped by default (`--skip_hamap true`): no download link works. To include it, pass
+`--skip_hamap false --hamap_db <directory of .msa files>`.
 
 The four member databases can be skipped individually with `--skip_hamap`, `--skip_ncbifam`,
 `--skip_panther` and `--skip_pfam`; at least one must remain enabled. InterPro and SwissProt cannot
@@ -181,17 +184,17 @@ PRE workflow download each database from its `*_latest_link`.
 ```
 DB  ver link    last_update size
 NCBIFAM current https://ftp.ncbi.nlm.nih.gov/hmm/current/hmm_PGAP.SEED.tgz  2026-06-25 10:24    77M
-PANTHER 19.0    https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER19.0_fasta.tgz    2024    461M
-HAMAP   -   https://ftp.expasy.org/databases/hamap/old/hamap_alignments.tar.gz  2025-10-07 01:41    2.2G
+PANTHER 20.0    https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER20.0_fasta.tgz    2026-12-15 01:47    407M
+HAMAP   -   none: the provider's FTP no longer holds an alignment archive (the former .../hamap/old/hamap_alignments.tar.gz returns 404)
 PFAM    37.2    https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam37.2/Pfam-A.seed.gz   2024-12-05 07:31    159M
 ```
 
 NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB — make sure
 `--outdir` has room for it.
 
-> **These remote URLs have never been fetched.** The download modules are exercised end to end
-> against local fixture archives, so the download, extraction and splitting code is proven while the
-> real endpoints are not. The HAMAP URL above in particular looks wrong. The download modules also
+> **These remote URLs have not been fetched in a run.** The download modules are exercised end to end
+> against local fixture archives; on 2026-12-18 a header request to each link, with redirects limited
+> to https, answered 200, except HAMAP (404, no replacement). The download modules also
 > ship without a SHA-pinned container: use `-profile conda`, or supply the database paths yourself.
 
 ## Example file formats

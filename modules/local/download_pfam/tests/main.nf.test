@@ -20,4 +20,23 @@ nextflow_process {
 
     }
 
+    // Real run: the link is a file:// fixture, so nothing leaves the machine.
+    test("pfam - fixture link - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/downloads"
+            params {
+                pfam_latest_link = dir + "/Pfam-A.seed.gz"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.alignments[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } }
+            )
+        }
+
+    }
+
 }

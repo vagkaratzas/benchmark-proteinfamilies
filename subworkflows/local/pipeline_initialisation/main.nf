@@ -13,6 +13,16 @@ def coerceSeed(value) {
     return new BigInteger(text).longValue()
 }
 
+// The links go single-quoted into shell scripts: only these characters may reach them.
+def checkDownloadLinks() {
+    ['interpro_hierarchy', 'interpro_mapping', 'hamap', 'ncbifam', 'panther', 'pfam', 'swissprot'].each { db ->
+        def link = params["${db}_latest_link"]
+        if (link == null || !(link.toString() ==~ /(https|file):\/\/[A-Za-z0-9._~\/:?=&%+-]+/)) {
+            error "Invalid --${db}_latest_link '${link}': expected an https:// or file:// URL made only of letters, digits and . _ ~ / : ? = & % + -"
+        }
+    }
+}
+
 //
 // Validate params and print the run header.
 //
@@ -48,6 +58,10 @@ workflow PIPELINE_INITIALISATION {
     }
 
     coerceSeed(params.seed)
+
+    if (params.workflow_mode == 'pre') {
+        checkDownloadLinks()
+    }
 
     //
     // Coerce and bound-check the numeric params.

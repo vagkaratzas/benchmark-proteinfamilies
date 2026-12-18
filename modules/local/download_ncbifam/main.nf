@@ -18,7 +18,7 @@ process DOWNLOAD_NCBIFAM {
 
     script:
     """
-    curl -fL --retry 3 -o hmm_PGAP.SEED.tgz ${params.ncbifam_latest_link}
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o hmm_PGAP.SEED.tgz '${params.ncbifam_latest_link}'
     mkdir -p extract ncbifam
     tar -xzf hmm_PGAP.SEED.tgz -C extract
     find extract -type f -name '*.SEED' -exec mv {} ncbifam/ \\;

@@ -59,8 +59,8 @@
                 "skip_hamap": {
                     "type": ["boolean", "string"],
                     "fa_icon": "fas fa-ban",
-                    "description": "Skip the HAMAP member database entirely.",
-                    "default": false,
+                    "description": "Skip the HAMAP member database entirely. On by default: the provider no longer serves the alignment archive that hamap_latest_link points to, so set this to false only together with hamap_db.",
+                    "default": true,
                     "help_text": "Families belonging to this database are excluded from the benchmark universe. At least one of the four member databases must remain enabled. Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works.",
                     "pattern": "^(true|false)$"
                 },
@@ -121,12 +121,12 @@
                 "panther_latest_link": {
                     "type": "string",
                     "description": "URL of the PANTHER archive fetched when panther_db is null.",
-                    "default": "https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER19.0_fasta.tgz"
+                    "default": "https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER20.0_fasta.tgz"
                 },
                 "panther_version": {
                     "type": "string",
                     "description": "PANTHER release recorded for provenance in the process tag and execution report. Downloads follow panther_latest_link, not this value.",
-                    "default": "19.0"
+                    "default": "20.0"
                 },
                 "skip_pfam": {
                     "type": ["boolean", "string"],

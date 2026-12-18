@@ -19,7 +19,7 @@ process DOWNLOAD_PFAM {
 
     script:
     """
-    curl -fL --retry 3 -o Pfam-A.seed.gz ${params.pfam_latest_link}
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o Pfam-A.seed.gz '${params.pfam_latest_link}'
     split_pfam_seed.py --input Pfam-A.seed.gz --output-dir pfam
     rm -f Pfam-A.seed.gz
     find pfam -type f -name '*.sto' -print -quit | grep -q .

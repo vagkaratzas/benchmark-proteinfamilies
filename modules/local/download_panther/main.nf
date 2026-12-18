@@ -21,7 +21,7 @@ process DOWNLOAD_PANTHER {
     script:
     """
     echo "[WARN] The PANTHER FASTA/MSA archive is large; ensure the work directory and --outdir have sufficient storage." >&2
-    curl -fL --retry 3 -o panther.tgz ${params.panther_latest_link}
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o panther.tgz '${params.panther_latest_link}'
     mkdir -p extract panther
     tar -xzf panther.tgz -C extract
     find extract -type f -name '*.fasta' -exec mv {} panther/ \\;

@@ -1,0 +1,111 @@
+nextflow_pipeline {
+
+    name "Test PRE download link validation"
+    script "main.nf"
+
+    // The check runs before any task, so -stub is enough. Every link is checked even when its
+    // database is supplied, since the links reach single-quoted shell scripts.
+
+    def links = ['interpro_hierarchy', 'interpro_mapping', 'hamap', 'ncbifam', 'panther', 'pfam', 'swissprot']
+
+    links.each { db ->
+        test("${db}_latest_link - space in the URL - rejected") {
+
+            options "-stub"
+
+            when {
+                params {
+                    workflow_mode = "pre"
+                    outdir = "/tmp/nf-test-links-${db}"
+                    interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                    interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                    hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                    ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                    panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                    pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                    swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                    skip_hamap = false
+                    min_membership = 1
+                    num_per_db = 1
+                    num_decoys = 2
+                    seed = 1
+                    setProperty("${db}_latest_link", "https://example.org/a b.tgz")
+                }
+            }
+
+            then {
+                assertAll(
+                    { assert workflow.failed },
+                    { assert (workflow.stdout + workflow.stderr).join("\n").contains("Invalid --${db}_latest_link") }
+                )
+            }
+
+        }
+    }
+
+    ["https://example.org/a'b.tgz", 'https://example.org/$(id).tgz', 'https://example.org/`id`.tgz', 'http://example.org/a.tgz', 'ftp://example.org/a.tgz'].eachWithIndex { link, i ->
+        test("hamap_latest_link - ${link} - rejected") {
+
+            options "-stub"
+
+            when {
+                params {
+                    workflow_mode = "pre"
+                    outdir = "/tmp/nf-test-links-bad-${i}"
+                    interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                    interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                    hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                    ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                    panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                    pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                    swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                    skip_hamap = false
+                    min_membership = 1
+                    num_per_db = 1
+                    num_decoys = 2
+                    seed = 1
+                    hamap_latest_link = link
+                }
+            }
+
+            then {
+                assertAll(
+                    { assert workflow.failed },
+                    { assert (workflow.stdout + workflow.stderr).join("\n").contains("Invalid --hamap_latest_link") }
+                )
+            }
+
+        }
+    }
+
+    test("latest links - two query parameters - accepted") {
+
+        options "-stub"
+
+        when {
+            params {
+                workflow_mode = "pre"
+                outdir = "/tmp/nf-test-links-query"
+                interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                skip_hamap = false
+                min_membership = 1
+                num_per_db = 1
+                num_decoys = 2
+                seed = 1
+                hamap_latest_link = "https://example.org/a.tgz?x=1&y=2"
+            }
+        }
+
+        then {
+            assert workflow.success
+        }
+
+    }
+
+}

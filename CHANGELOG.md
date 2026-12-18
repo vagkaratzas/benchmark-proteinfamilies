@@ -95,6 +95,14 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- Download links reached the shell unquoted, so a `?a=1&b=2` link was cut at the `&`, and `curl` could
+  follow a redirect to plain HTTP or FTP. The `DOWNLOAD_*` scripts now single-quote every link and
+  pass `--proto '=https,file' --proto-redir '=https'`; a PRE run stops before any task if a
+  `*_latest_link` is not an `https://` or `file://` URL made of letters, digits and `._~/:?=&%+-`.
+- `panther_latest_link` pointed at PANTHER 19.0, gone from `current_release`; it now fetches
+  PANTHER 20.0 (`panther_version` `20.0`). The HAMAP link (`.../hamap/old/hamap_alignments.tar.gz`)
+  returns 404 and the provider no longer serves an alignment archive, so `skip_hamap` now defaults
+  to `true`; use `--skip_hamap false --hamap_db <dir>` for your own copy.
 - `calculate_jaccard_similarity.py` reduced IDs with `record.id.split("/")[0]` — handles `/start-end`
   but not `_start_end`, and mangles nested forms like `2632373804_177_299/1-122`. This is the 80.45%
   loss above.

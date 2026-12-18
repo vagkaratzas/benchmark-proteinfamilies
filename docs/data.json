@@ -63,7 +63,7 @@
                 "skip_panther",
                 "skip_pfam"
             ],
-            "caveat": "The remote *_latest_link URLs have never actually been fetched — the download modules are exercised end to end against local fixture archives only, and the HAMAP URL in particular looks wrong. The download modules also ship without a SHA-pinned container: use -profile conda, or supply the database paths yourself."
+            "caveat": "The remote *_latest_link URLs have not been fetched in a run — the download modules are exercised end to end against local fixture archives, and the HAMAP link returns 404 (HAMAP is skipped by default). The download modules also ship without a SHA-pinned container: use -profile conda, or supply the database paths yourself."
         },
         {
             "id": "pre_hierarchy",

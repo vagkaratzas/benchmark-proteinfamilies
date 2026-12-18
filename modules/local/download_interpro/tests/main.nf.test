@@ -20,4 +20,25 @@ nextflow_process {
 
     }
 
+    // Real run: both links are file:// fixtures, so nothing leaves the machine.
+    test("interpro - both fixture links - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/pre"
+            params {
+                interpro_hierarchy_latest_link = dir + "/ParentChildTreeFile.txt"
+                interpro_mapping_latest_link = dir + "/interpro.xml.gz"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.hierarchy[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } },
+                { assert new File(process.out.mapping[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } }
+            )
+        }
+
+    }
+
 }

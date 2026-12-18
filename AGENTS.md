@@ -190,7 +190,7 @@ and `pipeline_completion`.
 - `bin/` — 23 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 8 Python test files (21 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 9 Python test files (22 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -302,7 +302,7 @@ extracted.
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 62 nf-tests: real + stub per local module, id-collision cases, 3 workflow stubs and 2 real PRE runs.
+# 82 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs and 2 real PRE runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.
@@ -351,11 +351,12 @@ python3 -m http.server -d docs 8080   # then open http://localhost:8080/
 
 ## Open risks
 
-1. **The six `DOWNLOAD_*` remote URLs have never been fetched.** `-profile test_pre_download`
+1. **The six `DOWNLOAD_*` remote URLs have never been fetched in a run.** `-profile test_pre_download`
    exercises the modules end to end — curl, tar, gunzip, `split_pfam_seed.py`, the non-empty
-   assertions — but only against local `file://` fixture archives, so the real endpoints remain
-   unproven. HAMAP's `.../hamap/old/hamap_alignments.tar.gz` looks wrong and should be confirmed
-   against the provider before release.
+   assertions — but only against local `file://` fixture archives. A header request (redirects
+   limited to https) on 2026-12-18 gave 200 for six links and 404 for HAMAP's
+   `.../hamap/old/hamap_alignments.tar.gz`; the provider's FTP no longer holds an alignment archive,
+   so `skip_hamap` defaults to `true` and HAMAP needs `--hamap_db`. PANTHER moved to 20.0.
 2. **The download modules ship without a SHA-pinned container.** They declare conda +
    `environment.yml` (curl, plus python for Pfam), but no digest could be resolved or verified
    offline, and an invented one fails at runtime rather than at review. Under `-profile

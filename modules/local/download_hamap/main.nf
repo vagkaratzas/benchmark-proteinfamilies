@@ -18,7 +18,7 @@ process DOWNLOAD_HAMAP {
 
     script:
     """
-    curl -fL --retry 3 -o hamap_alignments.tar.gz ${params.hamap_latest_link}
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o hamap_alignments.tar.gz '${params.hamap_latest_link}'
     mkdir -p extract hamap_alignments
     tar -xzf hamap_alignments.tar.gz -C extract
     find extract -type f -name '*.msa' -exec mv {} hamap_alignments/ \\;
