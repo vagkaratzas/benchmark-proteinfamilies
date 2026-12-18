@@ -61,6 +61,15 @@ class CombineDecoyFastaTest(unittest.TestCase):
         )
         self.assertEqual(rows, [("bm0000001", "A_B"), ("bm0000002", "sp_P1_X")])
 
+    def test_a_decoy_with_a_family_sequence_under_another_id_is_dropped(self):
+        row = {**family_row("bm0000001", "P22222/1-4", "MAAA"), "parent_id": "P22222"}
+        rows = self.combine(
+            [("bm0000001", "MAAA")],
+            [row],
+            [("sp|P22222|FAM", "MAAA"), ("sp|P1|X", "MEEE")],
+        )
+        self.assertEqual(rows, [("bm0000001", "P22222/1-4"), ("bm0000002", "sp_P1_X")])
+
     def test_a_decoy_of_a_family_parent_still_fails(self):
         with self.assertRaisesRegex(ValueError, "parent_id overlaps"):
             self.combine(
