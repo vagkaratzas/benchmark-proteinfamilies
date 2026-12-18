@@ -497,9 +497,9 @@ def demo() -> None:
         log_file = tmpdir / "combined_decoy_log.txt"
 
         families = [
-            ("PF1_A/1-10", "PF1_A", "PF1", "1-10", "MAAAKKLL"),
-            ("PTHR2_B/1-10", "PTHR2_B", "PTHR2", "1-10", "MAAAKKLL"),
-            ("PF1_C/1-10", "PF1_C", "PF1", "1-10", "MCCCKKLL"),
+            ("bm0000001", "PF1_A", "PF1", "1-10", "MAAAKKLL"),
+            ("bm0000002", "PF1_C", "PF1", "1-10", "MCCCKKLL"),
+            ("bm0000003", "PTHR2_B", "PTHR2", "1-10", "MAAAKKLL"),
         ]
         with open(families_fasta, "w") as handle:
             for universe_id, _, _, _, seq in families:
@@ -508,33 +508,18 @@ def demo() -> None:
             handle.write(">sp|LEAK|DECOY\nMAAAKKLL\n")
             handle.write(">sp|UNIQ|DECOY\nMTTTKKLL\n")
         with open(registry_tsv, "w", newline="") as handle:
+            handle.write("# registry_version=2\n")
             writer = csv.DictWriter(
                 handle,
-                fieldnames=[
-                    "universe_id",
-                    "parent_id",
-                    "source_type",
-                    "db_layer",
-                    "family",
-                    "coords",
-                    "ungapped_len",
-                    "seq_sha1",
-                ],
+                fieldnames=prepare_benchmark_fasta.REGISTRY_COLUMNS,
                 delimiter="\t",
             )
             writer.writeheader()
             for universe_id, parent_id, family, coords, seq in families:
-                writer.writerow(
-                    _registry_row(
-                        universe_id,
-                        parent_id,
-                        "family",
-                        "pfam",
-                        family,
-                        coords,
-                        seq,
-                    )
+                row = _registry_row(
+                    universe_id, parent_id, "family", "pfam", family, coords, seq
                 )
+                writer.writerow({**row, "source_id": f"{parent_id}/{coords}"})
 
         combine_decoy_fasta.combine_fastas(
             families_fasta,
@@ -550,12 +535,14 @@ def demo() -> None:
 
         fasta_ids = {record.id for record in SeqIO.parse(combined_fasta, "fasta")}
         registry = load_registry(output_registry, combined_fasta)
-        assert {"PF1_A/1-10", "PTHR2_B/1-10", "PF1_C/1-10"} <= fasta_ids
-        assert {"PF1_A/1-10", "PTHR2_B/1-10", "PF1_C/1-10"} <= set(registry.rows)
-        assert "sp_LEAK_DECOY" not in fasta_ids
-        assert "sp_LEAK_DECOY" not in registry.rows
-        assert "sp_UNIQ_DECOY" in fasta_ids
-        assert "sp_UNIQ_DECOY" in registry.rows
+        source_ids = {uid: row["source_id"] for uid, row in registry.rows.items()}
+        assert source_ids == {
+            "bm0000001": "PF1_A/1-10",
+            "bm0000002": "PF1_C/1-10",
+            "bm0000003": "PTHR2_B/1-10",
+            "bm0000004": "sp_UNIQ_DECOY",
+        }, source_ids
+        assert fasta_ids == set(source_ids)
         assert "decoy sequence identical to a family sequence" in log_file.read_text()
 
     print("benchmark_ids.py self-check passed")
