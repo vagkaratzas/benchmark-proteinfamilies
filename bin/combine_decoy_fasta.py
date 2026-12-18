@@ -268,7 +268,9 @@ def combine_fastas(
                 f"{name!r} but differ in sequence"
             )
         decoy_raw_ids.setdefault(name, (record.id, seq))
-        decoy_parent_candidates.add(decoy_parent_id(name))
+        # A decoy that is a family record is dropped below, so its parent cannot leak.
+        if family is None:
+            decoy_parent_candidates.add(decoy_parent_id(name))
         add_decoy_record(name, seq)
 
     parent_overlap = family_parent_ids & decoy_parent_candidates

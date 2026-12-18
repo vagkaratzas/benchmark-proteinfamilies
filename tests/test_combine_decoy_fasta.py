@@ -53,6 +53,22 @@ class CombineDecoyFastaTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "bm0000002"):
                 self.combine(families, [first, second], [("sp|P1|X", "MEEE")])
 
+    def test_a_decoy_equal_to_a_family_record_is_dropped_not_a_parent_leak(self):
+        rows = self.combine(
+            [("bm0000001", "MAAA")],
+            [family_row("bm0000001", "A_B", "MAAA")],
+            [("A.B", "MAAA"), ("sp|P1|X", "MEEE")],
+        )
+        self.assertEqual(rows, [("bm0000001", "A_B"), ("bm0000002", "sp_P1_X")])
+
+    def test_a_decoy_of_a_family_parent_still_fails(self):
+        with self.assertRaisesRegex(ValueError, "parent_id overlaps"):
+            self.combine(
+                [("bm0000001", "MAAA")],
+                [family_row("bm0000001", "A_B", "MAAA")],
+                [("A_B/1-4", "MEEE")],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
