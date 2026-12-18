@@ -54,6 +54,10 @@ def split_seed(input_path, output_dir):
             lines.append(line)
             match = ACCESSION_RE.match(line)
             if match:
+                if accession:
+                    raise ValueError(
+                        f"Pfam seed entry has two accessions: {accession} and {match.group(1)}"
+                    )
                 accession = match.group(1)
             if line.strip() == "//":
                 count += flush_entry(lines, accession, output_dir, written)
