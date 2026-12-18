@@ -98,7 +98,7 @@
                     "combined_db.faa:md5,f5f975837ec31b2b2c5bfaa022980c00"
                 ],
                 "3": [
-                    "id_registry.tsv:md5,7a66ba1e8b25a3650b71528e728f2384"
+                    "id_registry.tsv:md5,c66f3fdf78ced4a94a2ac985d64a5924"
                 ],
                 "4": [
                     "combined_db.sha256:md5,67baae96b4e29b531a0514c5908d64f3"
@@ -143,7 +143,7 @@
                     "updated_sampled_metadata.csv:md5,5dbf846da52844d041937197fc53400c"
                 ],
                 "registry": [
-                    "id_registry.tsv:md5,7a66ba1e8b25a3650b71528e728f2384"
+                    "id_registry.tsv:md5,c66f3fdf78ced4a94a2ac985d64a5924"
                 ],
                 "versions_biopython": [
                     [
@@ -161,7 +161,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-12-17T10:27:13.165471914",
+        "timestamp": "2026-12-18T15:24:46.184853627",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"

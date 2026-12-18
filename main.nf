@@ -1,6 +1,6 @@
 include { PRE  } from './workflows/pre'
 include { POST } from './workflows/post'
-include { PIPELINE_INITIALISATION } from './subworkflows/local/pipeline_initialisation'
+include { PIPELINE_INITIALISATION; coerceSeed } from './subworkflows/local/pipeline_initialisation'
 include { PIPELINE_COMPLETION     } from './subworkflows/local/pipeline_completion'
 
 //
@@ -38,7 +38,7 @@ workflow BENCHMARK_PROTEINFAMILIES {
             params.min_membership,
             params.num_per_db,
             params.num_decoys,
-            params.seed
+            coerceSeed(params.seed)
         )
     }
     //

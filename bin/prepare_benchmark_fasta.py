@@ -229,11 +229,31 @@ def registry_row(universe_id: str, record: SeqRecord, db_layer: str, family: str
     }
 
 
-def write_registry(path: Path, rows, seed=None):
+METADATA_DIGEST_NAME = "updated_sampled_metadata.csv"
+
+
+def references_digest(metadata_file: Path, fasta_dir: Path) -> str:
+    """sha256 over the sampled references: one `<path>\\t<sha256>` line per file, sorted by path.
+
+    The metadata file counts under a fixed name and the FASTAs under `sampled_fasta/<relative path>`,
+    so the digest does not depend on where the files sit when it is recomputed.
+    """
+    entries = [(METADATA_DIGEST_NAME, sha256_file(metadata_file))]
+    for file in fasta_dir.rglob("*"):
+        if file.is_file():
+            relative = file.relative_to(fasta_dir).as_posix()
+            entries.append((f"sampled_fasta/{relative}", sha256_file(file)))
+    text = "".join(f"{name}\t{digest}\n" for name, digest in sorted(entries))
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def write_registry(path: Path, rows, seed=None, references_sha256=None):
     with open(path, "w", newline="") as handle:
         handle.write(f"# registry_version={REGISTRY_VERSION}\n")
         if seed is not None:
             handle.write(f"# seed={seed}\n")
+        if references_sha256 is not None:
+            handle.write(f"# references_sha256={references_sha256}\n")
         writer = csv.DictWriter(handle, fieldnames=REGISTRY_COLUMNS, delimiter="\t")
         writer.writeheader()
         writer.writerows(rows)
@@ -376,7 +396,10 @@ def main():
                 "fasta",
             )
 
-        write_registry(Path(args.id_registry), [row for row, _ in ordered], args.seed)
+        digest = references_digest(Path(args.updated_metadata_file), output_base)
+        write_registry(
+            Path(args.id_registry), [row for row, _ in ordered], args.seed, digest
+        )
         Path(args.combined_db_sha256).write_text(f"{sha256_file(combined_fasta)}\n")
 
         log.write("\nSummary:\n")

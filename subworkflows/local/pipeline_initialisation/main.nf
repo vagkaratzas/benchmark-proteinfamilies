@@ -1,5 +1,18 @@
 include { validateParameters } from 'plugin/nf-schema'
 
+// The seed is a digit string on the CLI and an Integer or Long from config; NumPy's RandomState
+// takes an unsigned 32-bit one. Returns a Long, or null when unset.
+def coerceSeed(value) {
+    if (value == null) {
+        return null
+    }
+    def text = value.toString()
+    if (!(text ==~ /[0-9]+/) || new BigInteger(text) > 4294967295G) {
+        error "Invalid --seed '${value}': expected an integer from 0 to 4294967295."
+    }
+    return new BigInteger(text).longValue()
+}
+
 //
 // Validate params and print the run header.
 //
@@ -33,6 +46,8 @@ workflow PIPELINE_INITIALISATION {
             error "All four member databases are skipped. PRE needs at least one of --skip_hamap, --skip_ncbifam, --skip_panther, --skip_pfam left false."
         }
     }
+
+    coerceSeed(params.seed)
 
     //
     // Coerce and bound-check the numeric params.
@@ -80,7 +95,7 @@ workflow PIPELINE_INITIALISATION {
       min_membership          : ${params.min_membership}
       num_per_db              : ${params.num_per_db}
       num_decoys              : ${params.num_decoys}
-      seed                    : ${params.seed}
+      seed                    : ${params.seed != null ? params.seed : 'unset (PRE draws one and records it)'}
 
     POST parameters:
       post_samplesheet        : ${params.post_samplesheet}

@@ -59,8 +59,14 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - `--skip_hamap`, `--skip_ncbifam`, `--skip_panther`, `--skip_pfam`. At least one member database
   must stay enabled; InterPro and SwissProt are never skippable.
 - MultiQC report, `--skip_multiqc`.
-- `--seed` (default `null`) to reproduce a specific PRE run. Sampling stays nondeterministic by
-  design; comparability comes from `universe.sha256`.
+- `--seed` (default `null`) to reproduce a specific PRE run, accepted as an integer or a digit string
+  from 0 to 4294967295. Sampling stays nondeterministic by design; comparability comes from
+  `universe.sha256`. With no seed, PRE draws one, logs it and records it in the registry header
+  (`# seed=<n>`), so any run can be replayed with `--seed <n>` (same databases and tool versions).
+  A `-resume` of an unseeded PRE run draws a new seed and reruns from the sampling step; pass
+  `--seed` to keep the cache.
+- `# references_sha256=<hex>` in the registry header: a digest of `updated_sampled_metadata.csv` and
+  every file of `sampled_fasta/`, so the sampled references can be tied to their registry.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /

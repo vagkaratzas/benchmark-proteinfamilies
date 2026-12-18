@@ -52,6 +52,12 @@ PRE therefore writes `id_registry.tsv`:
 universe_id  source_id  parent_id  source_type  db_layer  family  coords  ungapped_len  seq_sha1
 ```
 
+The registry header also records `# seed=<n>` (PRE draws one when `--seed` is unset, so every run can
+be replayed) and `# references_sha256=<hex>`: sha256 over one `<path>\t<sha256>` line per file,
+sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and every file of
+`sampled_fasta/` (as `sampled_fasta/<relative path>`); see `references_digest` in
+`prepare_benchmark_fasta.py`.
+
 - `universe_id` — the exact header in `combined_decoy.faa` (what tools were fed). **This is the
   comparison key for every metric.** Opaque, `bm<7 digits>`: families numbered in sorted
   `(db_layer, family, source_id)` order, then decoys in sorted `source_id` order. Tools rewrite `/`
@@ -304,6 +310,9 @@ export NXF_SINGULARITY_CACHEDIR=<your path>
 nf-test test --profile +singularity
 
 nextflow lint .                                     # check only -- never -format, see above
+
+# opt-in: runs PRE six times through the CLI to check that a recorded seed replays the universe
+BENCHMARK_RUN_PIPELINE_TESTS=1 python3 -m unittest tests.test_seed_replay
 ```
 
 **Snapshots pin tool versions, so they are environment-sensitive.** Many module snapshots currently

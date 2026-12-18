@@ -193,9 +193,11 @@
                     "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
                 },
                 "seed": {
-                    "type": ["integer", "null"],
-                    "description": "Optional random seed for reproducible PRE family and decoy sampling.",
-                    "default": null
+                    "type": ["integer", "string", "null"],
+                    "description": "Optional random seed for reproducible PRE family and decoy sampling. When unset, PRE draws one and records it in the registry header.",
+                    "default": null,
+                    "pattern": "^\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a digit string is accepted here; PIPELINE_INITIALISATION coerces it and rejects anything outside 0..4294967295 (NumPy takes an unsigned 32-bit seed)."
                 }
             }
         },
