@@ -124,6 +124,12 @@ The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamil
 | `trace`          | the trace file `conf/arms/trace.config` writes, `<outdir>/pipeline_info/execution_trace_<timestamp>.txt`                                                                  |
 | `clustering_tsv` | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
 
+Each attempt of a run resumed with `-resume` writes its own trace file, and the last one lists the
+tasks of earlier attempts as `CACHED`, which are not counted. For such an arm, put the rows of all its
+trace files except the `CACHED` ones into one file, under one header, and give that file as `trace`.
+Leave out `ABORTED` rows too: they have no completion time, so wall time would stay empty. Wall time
+then includes the pauses between attempts.
+
 ## post-proteinfamilies
 
 During the `post` `workflow_mode`, generated full-family MSAs are compared with the sampled original families. POST metrics resolve tool IDs through the PRE `id_registry.tsv` and score set intersections on `universe_id`; `parent_id` coverage is reported only as auxiliary QC and is not part of the ranking.
@@ -231,7 +237,8 @@ and no downstream number means anything.
 - A tool that fully renames sequences (hash IDs, integer reindexing) cannot be resolved against the
   registry. `unmapped_fraction` goes to 1.0 and the run fails loudly, by design; such a tool needs a
   per-tool mapping file.
-- The end-to-end benchmark against real curated InterPro families has not been run yet.
+- The full benchmark has not been run yet. The whole chain ran once on a small real universe (15 families,
+  500 decoys), which shows that it works but does not rank the arms.
 
 ### Protein families database links and versions
 
