@@ -189,6 +189,15 @@ nextflow_workflow {
         'header only': [
             'sample,tool,msa_dir,clustering_tsv', 'POST samplesheet has no rows'
         ],
+        'misspelled input_fasta column': [
+            'sample,tool,msa_dir,clustering_tsv,input_fast;clean,tool_clean,FIXTURES/tool_clean,,FIXTURES/universe.sha256', 'POST samplesheet has unknown columns: input_fast'
+        ],
+        'one field more than the columns': [
+            'sample,tool,msa_dir,clustering_tsv,input_fasta;clean,tool_clean,FIXTURES/tool_clean,,,FIXTURES/universe.sha256', 'POST samplesheet line 2 has 6 fields for 5 columns'
+        ],
+        'legacy columns, a row without its empty clustering_tsv': [
+            'sample,tool,msa_dir,clustering_tsv;clean,tool_clean,FIXTURES/tool_clean', null
+        ],
         'two input_fasta columns': [
             'sample,tool,msa_dir,clustering_tsv,input_fasta,input_fasta;clean,tool_clean,FIXTURES/tool_clean,,FIXTURES/universe.sha256,', 'POST samplesheet has two columns of one name'
         ]

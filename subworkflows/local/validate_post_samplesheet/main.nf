@@ -38,6 +38,16 @@ workflow VALIDATE_POST_SAMPLESHEET {
             if (columns.toSet().size() < columns.size()) {
                 error "POST samplesheet has two columns of one name: ${columns.join(',')}"
             }
+            // An unknown column, or a field past the last column, would be dropped without a word.
+            def unknown = columns - ['sample', 'tool', 'msa_dir', 'clustering_tsv', 'input_fasta']
+            if (unknown) {
+                error "POST samplesheet has unknown columns: ${unknown.join(',')}"
+            }
+            sheet.splitCsv().eachWithIndex { fields, index ->
+                if (fields.size() > columns.size()) {
+                    error "POST samplesheet line ${index + 1} has ${fields.size()} fields for ${columns.size()} columns"
+                }
+            }
             def seen = [] as Set
             rows.collect { row ->
                 def sample = row.sample?.toString()?.trim()
