@@ -72,8 +72,9 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   directory. Links, devices, absolute or `..` paths and deeper nesting fail the run.
 - `PREPARE_RUN`, a first POST step per samplesheet row. It applies the `max_unmapped_fraction`,
   `max_ambiguous_fraction` and `min_universe_coverage` gates before any scoring, so a rejected row
-  publishes no score files (the other modules used to publish theirs). A row with no MSA records, or
-  with two files for one family (`family_1.faa` and `family_1.sto`), now fails; the first used to
+  publishes no score files (the other modules used to publish theirs). A row with no MSA records, with
+  a record that has a header and no sequence (a truncated file), or with two files for one family
+  (`family_1.faa` and `family_1.sto`), now fails; the first used to
   score as 0 % unmapped. Files whose extension is not a known alignment one are named in a warning in
   the task's log. On `-resume` it reruns when a file inside `msa_dir` changed.
 - `VERIFY_UNIVERSE`, run once before any scoring, also on `-resume`: the registry must list the ids and sequences of

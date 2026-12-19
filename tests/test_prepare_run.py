@@ -160,6 +160,12 @@ class PrepareRunTest(unittest.TestCase):
             with self.subTest(label):
                 self.assert_rejected(self.prepare(msas)[0], "No MSA records")
 
+    def test_a_record_without_a_sequence_is_rejected(self):
+        msas = self.directory(a__faa=SEQUENCE.decode() + ">1814953751/2-3\n")
+        self.assert_rejected(
+            self.prepare(msas)[0], "a.faa: 1 records without a sequence: 1814953751/2-3"
+        )
+
     def test_plain_fas_is_scored_and_other_files_are_named(self):
         record = SEQUENCE.decode()
         sources = {

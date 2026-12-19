@@ -17,6 +17,7 @@ from post_common import (
     discover_alignment_files,
     examples,
     id_fractions,
+    iter_alignment_records,
     read_sequence_hashes,
     resolve_records,
     strip_known_extension,
@@ -150,6 +151,12 @@ def main():
     unmapped = []
     ambiguous = []
     for path in files:
+        # A truncated file ends in a bare header, which would count as a recovered member.
+        bare = {r.id for r in iter_alignment_records(path) if not len(r.seq)}
+        if bare:
+            raise SystemExit(
+                f"{path.name}: {len(bare)} records without a sequence: {examples(bare)}"
+            )
         file_members, _frags, file_unmapped, file_ambiguous, file_n_raw = (
             resolve_records(
                 path, registry, f"use_case:{strip_known_extension(path.name)}"
