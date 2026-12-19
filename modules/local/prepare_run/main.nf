@@ -9,8 +9,8 @@ process PREPARE_RUN {
 
     input:
     // One of msa_dir and msa_archive is set, the other is []; input_fasta is optional. The fixed names
-    // keep a user's file name out of the script.
-    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(input_fasta, stageAs: 'input.fasta')
+    // keep a user's file name out of the script. msa_dir_state is there for the task hash only.
+    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(input_fasta, stageAs: 'input.fasta'), val(msa_dir_state)
     path id_registry
     path pre_universe_fasta
     path pre_universe_sha256

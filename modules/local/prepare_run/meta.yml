@@ -31,6 +31,9 @@ input:
         type: file
         description: "Optional FASTA the benchmarked tool consumed, or `[]`."
         pattern: "*.{faa,fasta}"
+    - msa_dir_state:
+        type: string
+        description: "Digest of the names, sizes and times of the files in `msa_dir`, or an empty string. Only there so that `-resume` sees an edit inside the directory."
   - - id_registry:
         type: file
         description: "PRE `id_registry.tsv`: the authoritative universe_id -> parent_id / source_type / db_layer map."

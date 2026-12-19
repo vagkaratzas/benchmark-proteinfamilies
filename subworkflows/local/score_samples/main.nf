@@ -8,6 +8,12 @@ include { ANALYZE_SPLITS_MERGES          } from '../../../modules/local/analyze_
 include { COMPUTE_SCORECARD              } from '../../../modules/local/compute_scorecard/main'
 include { INVESTIGATE_MATCHED_ORIGINALS  } from '../../../modules/local/investigate_matched_originals/main'
 
+// Nextflow hashes an input directory by its own path, size and time, so -resume would reuse the MSAs
+// copied before an edit in place. Files are told apart as Nextflow does it: name, size and time.
+def directoryState(directory) {
+    return directory.listFiles().collect { entry -> "${entry.name} ${entry.size()} ${entry.lastModified()}".toString() }.sort().join('\n').md5()
+}
+
 //
 // Score one tool run against the curated originals. Everything here is per-sample and fans out
 // over the samplesheet; nothing compares runs to each other (that is REPORT_BENCHMARK's job).
@@ -39,7 +45,7 @@ workflow SCORE_SAMPLES {
     // Every module below reads PREPARE_RUN's msas/, so a rejected run publishes no score file.
     PREPARE_RUN(
         samples.map { meta, msas, _clustering_tsv, input_fasta ->
-            msas.isDirectory() ? [ meta, msas, [], input_fasta ] : [ meta, [], msas, input_fasta ]
+            msas.isDirectory() ? [ meta, msas, [], input_fasta, directoryState(msas) ] : [ meta, [], msas, input_fasta, '' ]
         },
         registry,
         universe,

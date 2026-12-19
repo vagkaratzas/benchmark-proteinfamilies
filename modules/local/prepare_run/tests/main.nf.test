@@ -13,7 +13,8 @@ nextflow_process {
                     [ id:'clean', tool:'tool_clean' ],
                     file(params.fixture_dir + "/universe/tool_clean", checkIfExists: true),
                     [],
-                    []
+                    [],
+                    ''
                 ]
                 input[1] = file(params.fixture_dir + "/universe/id_registry.tsv", checkIfExists: true)
                 input[2] = file(params.fixture_dir + "/universe/combined_decoy.faa", checkIfExists: true)
@@ -45,7 +46,8 @@ nextflow_process {
                     [ id:'clean', tool:'tool_clean' ],
                     [],
                     file(params.fixture_dir + "/universe/archives/tool_clean_wrapped.tgz", checkIfExists: true),
-                    []
+                    [],
+                    ''
                 ]
                 input[1] = file(params.fixture_dir + "/universe/id_registry.tsv", checkIfExists: true)
                 input[2] = file(params.fixture_dir + "/universe/combined_decoy.faa", checkIfExists: true)
@@ -77,7 +79,8 @@ nextflow_process {
                     [ id:'clean', tool:'tool_clean' ],
                     file(params.fixture_dir + "/universe/tool_clean", checkIfExists: true),
                     [],
-                    []
+                    [],
+                    ''
                 ]
                 input[1] = file(params.fixture_dir + "/universe/id_registry.tsv", checkIfExists: true)
                 input[2] = file(params.fixture_dir + "/universe/combined_decoy.faa", checkIfExists: true)
@@ -111,7 +114,8 @@ nextflow_process {
                     [ id:'clean', tool:'tool_clean' ],
                     file(params.fixture_dir + "/universe/tool_clean", checkIfExists: true),
                     [],
-                    []
+                    [],
+                    ''
                 ]
                 input[1] = file(params.fixture_dir + "/universe/id_registry.tsv", checkIfExists: true)
                 input[2] = file(params.fixture_dir + "/universe/combined_decoy.faa", checkIfExists: true)

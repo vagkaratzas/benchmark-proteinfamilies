@@ -199,7 +199,7 @@ and `pipeline_completion`.
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 13 Python test files (44 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 14 Python test files (47 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -331,6 +331,8 @@ nextflow lint .                                     # check only -- never -forma
 
 # opt-in: runs PRE six times through the CLI to check that a recorded seed replays the universe
 BENCHMARK_RUN_PIPELINE_TESTS=1 python3 -m unittest tests.test_seed_replay
+# opt-in: runs POST six times to check that -resume still checks a directory edited in place
+BENCHMARK_RUN_PIPELINE_TESTS=1 python3 -m unittest tests.test_post_resume
 ```
 
 **Snapshots pin tool versions, so they are environment-sensitive.** Many module snapshots currently

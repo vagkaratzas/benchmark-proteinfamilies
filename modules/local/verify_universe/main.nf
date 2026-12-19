@@ -1,6 +1,8 @@
 process VERIFY_UNIVERSE {
     tag "universe"
     label 'process_single'
+    // An edit inside sampled_fasta/ leaves the task hash unchanged, so -resume would skip the check.
+    cache false
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
