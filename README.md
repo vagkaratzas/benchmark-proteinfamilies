@@ -37,6 +37,7 @@ A configuration file can provide the following paths:
 ```
 interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
 interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
+skip_hamap            = false
 hamap_db              = '/path/to/hamap/hamap_alignments'
 ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
 panther_db            = '/path/to/panther/msa/PANTHER20.0_fasta'
@@ -58,7 +59,7 @@ nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results -pro
 # later runs reuse it
 nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results2 -profile singularity \
     --pfam_db results/pre/databases/pfam \
-    --hamap_db results/pre/databases/hamap_alignments
+    --panther_db results/pre/databases/panther
 ```
 
 HAMAP is skipped by default (`--skip_hamap true`): no download link works. To include it, pass
