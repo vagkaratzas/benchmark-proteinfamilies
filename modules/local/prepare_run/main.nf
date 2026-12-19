@@ -8,8 +8,9 @@ process PREPARE_RUN {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    // One of the two is set, the other is []: a user's file name never reaches the script.
-    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz')
+    // One of msa_dir and msa_archive is set, the other is []; input_fasta is optional. The fixed names
+    // keep a user's file name out of the script.
+    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(input_fasta, stageAs: 'input.fasta')
     path id_registry
     path pre_universe_fasta
     path pre_universe_sha256
@@ -30,6 +31,7 @@ process PREPARE_RUN {
 
     script:
     def msas = msa_dir ? 'msas_in' : 'msas.tar.gz'
+    def inputFastaArg = input_fasta ? '--input_fasta input.fasta' : ''
     def minCoverageArg = min_universe_coverage ? "--min_universe_coverage ${min_universe_coverage}" : ''
     """
     export PYTHONPATH="\$PWD:\${PYTHONPATH:-}"
@@ -41,6 +43,7 @@ process PREPARE_RUN {
         --pre_universe_sha256 ${pre_universe_sha256} \\
         --max_unmapped_fraction ${max_unmapped_fraction} \\
         --max_ambiguous_fraction ${max_ambiguous_fraction} \\
+        ${inputFastaArg} \\
         ${minCoverageArg}
     """
 

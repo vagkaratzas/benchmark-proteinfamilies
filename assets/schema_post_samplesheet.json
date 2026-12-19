@@ -23,6 +23,10 @@
         "clustering_tsv": {
             "type": "string",
             "description": "Optional 2-column rep-to-member clustering TSV."
+        },
+        "input_fasta": {
+            "type": "string",
+            "description": "Optional uncompressed FASTA the tool consumed, for example proteinfamilies qc/<id>/<id>.faa. Its records and the MSA members are checked against the universe, and input loss is reported."
         }
     },
     "required": ["sample", "tool", "msa_dir"],

@@ -1,14 +1,14 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "prepare_run"
-description: "Flatten one tool run's MSAs (directory or tar.gz) and reject the run on bad archive members, no records or failed ID gates."
+description: "Flatten one tool run's MSAs (directory or tar.gz) and reject the run on bad archive members, no records, failed ID gates or an input FASTA from another universe."
 keywords:
   - msa
   - validation
   - benchmark
 tools:
   - "prepare_run":
-      description: "Flatten one tool run's MSAs (directory or tar.gz) and reject the run on bad archive members, no records or failed ID gates."
+      description: "Flatten one tool run's MSAs (directory or tar.gz) and reject the run on bad archive members, no records, failed ID gates or an input FASTA from another universe."
       homepage: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/prepare_run/"
       documentation: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/prepare_run/"
       tool_dev_url: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/prepare_run/"
@@ -27,6 +27,10 @@ input:
         type: file
         description: "The same MSAs as a tar.gz, flat or under one top directory, or `[]` when `msa_dir` is given."
         pattern: "*.{tar.gz,tgz}"
+    - input_fasta:
+        type: file
+        description: "Optional FASTA the benchmarked tool consumed, or `[]`."
+        pattern: "*.{faa,fasta}"
   - - id_registry:
         type: file
         description: "PRE `id_registry.tsv`: the authoritative universe_id -> parent_id / source_type / db_layer map."

@@ -47,8 +47,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - `bin/benchmark_ids.py` — resolves observed IDs via a forward alias index plus an unordered
   coordinate lattice, disambiguating on the observed sequence when candidates tie. Ambiguity is a
   first-class status.
-- Samplesheet POST (`sample,tool,msa_dir,clustering_tsv`): many runs per invocation, ranked against
-  each other. `clustering_tsv` optional; when present it cross-checks MSA completeness.
+- Samplesheet POST (`sample,tool,msa_dir,clustering_tsv,input_fasta`): many runs per invocation,
+  ranked against each other. `clustering_tsv` optional; when present it cross-checks MSA completeness.
 - Metrics beyond Jaccard: per-family P/R/F1 (`family_metrics.tsv`), directional within-`db_layer`
   split/merge with an overlap baseline (`split_merge_summary.tsv`, `original_overlap_baseline.tsv`),
   an EXPLORATORY scorecard, and a ranked `benchmark_comparison.csv`.
@@ -75,12 +75,22 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   publishes no score files (the other modules used to publish theirs). A row with no MSA records, or
   with two files for one family (`family_1.faa` and `family_1.sto`), now fails; the first used to
   score as 0 % unmapped.
+- `VERIFY_UNIVERSE`, run once before any scoring: the registry must list the ids and sequences of
+  `combined_decoy.faa`, and a `# registry_version=2` registry must hold only opaque ids and match
+  `pre_sampled_metadata` and `pre_sampled_fasta_dir` through its `# references_sha256`. A registry
+  without the version line passes with a warning. Use `pre/id_registry.tsv`; the family-only
+  `pre/families/sampled/id_registry.tsv`, which the README named, is now rejected.
+- Optional POST samplesheet column `input_fasta`, the FASTA the tool consumed (proteinfamilies 3.0.0:
+  `qc/<id>/<id>.faa`). A row fails if a record is not a sequence of this universe, or if an MSA
+  member is not in it.
+- `input_loss` column in `sequence_coverage.txt`: curated sequences per `db_layer` absent from
+  `input_fasta`; empty without one.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 107 nf-tests, 34 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 117 nf-tests, 44 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - Versions collected on the `versions` topic into `pipeline_info/software_versions.yml`.
 - `nextflow lint` as a `pre-commit` hook.
@@ -105,6 +115,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- A source accession that looks like an opaque id (`bm0000001` on row `bm0000002`) made that id
+  ambiguous in POST. A version 2 registry now resolves by exact universe id only.
 - Samplesheet paths were read as glob patterns. They are now literal, and a full path holding any of
   `$ * ? [ ] { } \` is rejected: Nextflow stages inputs unquoted, so `arm[1].tar.gz` beside
   `arm1.tar.gz` would score `arm1.tar.gz`. A `clustering_tsv` named like a PRE output

@@ -5,11 +5,11 @@ def shellWouldExpand(path) {
 }
 
 //
-// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv
+// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv,input_fasta
 //
-// Emits one [ meta, msa_dir, clustering_tsv ] tuple per row. `msa_dir` is a directory of MSAs or a
-// .tar.gz / .tgz of them. `clustering_tsv` is optional and
-// arrives as `[]` when absent, which is how a Nextflow `path` input models "no file".
+// Emits one [ meta, msa_dir, clustering_tsv, input_fasta ] tuple per row. `msa_dir` is a directory
+// of MSAs or a .tar.gz / .tgz of them. `clustering_tsv` and `input_fasta` (the FASTA the tool consumed) are
+// optional and arrive as `[]` when absent, which is how a Nextflow `path` input models "no file".
 //
 // Every check here fails the whole run rather than dropping the offending row. A silently skipped
 // row would produce a benchmark report that simply omits a tool, which reads as a legitimate
@@ -37,6 +37,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 def tool = row.tool?.toString()?.trim()
                 def msa_dir = row.msa_dir?.toString()?.trim()
                 def clustering_tsv = row.clustering_tsv?.toString()?.trim()
+                def input_fasta = row.input_fasta?.toString()?.trim()
 
                 if (!sample) {
                     error "POST samplesheet row is missing required sample"
@@ -64,7 +65,8 @@ workflow VALIDATE_POST_SAMPLESHEET {
 
                 def msas = file(msa_dir, glob: false, checkIfExists: true)
                 def clustering = clustering_tsv ? file(clustering_tsv, glob: false, checkIfExists: true) : []
-                [msa_dir: msas, clustering_tsv: clustering].each { column, path ->
+                def consumed = input_fasta ? file(input_fasta, glob: false, checkIfExists: true) : []
+                [msa_dir: msas, clustering_tsv: clustering, input_fasta: consumed].each { column, path ->
                     if (path && shellWouldExpand(path)) {
                         error "POST samplesheet row ${sample}: the full path of ${column} must not contain any of \$ * ? [ ] { } \\ : ${path}"
                     }
@@ -75,6 +77,9 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 if (clustering && !clustering.isFile()) {
                     error "POST samplesheet row ${sample}: clustering_tsv must be a file: ${clustering_tsv}"
                 }
+                if (consumed && !consumed.isFile()) {
+                    error "POST samplesheet row ${sample}: input_fasta must be a file: ${input_fasta}"
+                }
 
                 tuple(
                     // `has_clustering` rides in the meta map so conf/modules.config can gate
@@ -82,7 +87,8 @@ workflow VALIDATE_POST_SAMPLESHEET {
                     // of the workflow body.
                     [id: sample, tool: tool, has_clustering: clustering_tsv ? true : false],
                     msas,
-                    clustering
+                    clustering,
+                    consumed
                 )
             }
         }

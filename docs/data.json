@@ -165,7 +165,7 @@
             "io": { "in": "—", "out": "combined_decoy.faa, id_registry.tsv, universe.sha256" },
             "points": [
                 "pre/combined_decoy.faa — feed this to the family-generation tool.",
-                "pre/families/sampled/id_registry.tsv — the identity ledger every POST metric resolves through.",
+                "pre/id_registry.tsv — the identity ledger every POST metric resolves through.",
                 "pre/universe.sha256 — the checksum that ties a tool run to the universe it was produced from.",
                 "pre/families/sampled/sampled_fasta/ — the curated originals.",
                 "pre/families/sampled/updated_sampled_metadata.csv — which family came from which database layer.",
@@ -199,11 +199,12 @@
             "label": "Validate the samplesheet",
             "proc": "VALIDATE_POST_SAMPLESHEET",
             "blurb": "Reads one row per tool run and turns it into a meta map, so everything downstream fans out per run and publishes under its own directory.",
-            "io": { "in": "post_samplesheet.csv", "out": "[ meta, msa_dir, clustering_tsv ] per row" },
+            "io": { "in": "post_samplesheet.csv", "out": "[ meta, msa_dir, clustering_tsv, input_fasta ] per row" },
             "points": [
-                "Columns: sample, tool, msa_dir, clustering_tsv.",
+                "Columns: sample, tool, msa_dir, clustering_tsv, input_fasta.",
                 "msa_dir is required and must be the full-family MSA directory, or a .tar.gz of it.",
                 "clustering_tsv is optional. When present, POST runs the clustering investigation and cross-checks cluster IDs; when absent, that process is simply skipped.",
+                "input_fasta is optional: the FASTA the tool consumed. It shows the tool used this universe, and lets POST report input loss.",
                 "Several runs in one samplesheet is the normal case — that is what makes the final report a cross-run ranking rather than a single score."
             ],
             "params": ["post_samplesheet"]
@@ -212,15 +213,17 @@
             "id": "post_prepare",
             "lane": "post",
             "label": "Prepare the run",
-            "proc": "PREPARE_RUN",
+            "proc": "VERIFY_UNIVERSE + PREPARE_RUN",
             "blurb": "Turns each run's MSAs, a directory or a .tar.gz, into one flat folder and checks them before anything is scored.",
             "io": {
-                "in": "msa_dir + id_registry.tsv + combined_decoy.faa + universe.sha256",
+                "in": "msa_dir + input_fasta + id_registry.tsv + combined_decoy.faa + universe.sha256",
                 "out": "msas/, read by every scoring step"
             },
             "points": [
+                "VERIFY_UNIVERSE runs once, first: the registry must describe the universe FASTA and carry the digest of the sampled references.",
                 "Archives may hold regular files only, at the top level or under one top directory; links, absolute or .. paths and deeper nesting fail the run.",
                 "A run with no MSA records, or with two files for one family, fails.",
+                "With input_fasta, every record must be a sequence of this universe and every MSA member must be in it.",
                 "The unmapped, ambiguous and coverage gates run here, so a rejected run publishes no score files."
             ],
             "params": ["max_unmapped_fraction", "max_ambiguous_fraction", "min_universe_coverage"]
@@ -333,6 +336,7 @@
             "points": [
                 "A tool can score a high mean F1 on the families it did produce while covering only a fraction of the universe. Coverage is what keeps that honest.",
                 "Both family_coverage and sequence_coverage are scorecard components.",
+                "input_loss counts the curated sequences missing from the tool's input_fasta: dropped by preprocessing, not by family generation.",
                 "Reported per db_layer (NCBIFAM / PANTHER / HAMAP / PFAM), so a tool that is strong on one curation style and weak on another is visible."
             ],
             "params": []
@@ -448,7 +452,7 @@
             "mode": "post",
             "name": "--post_samplesheet",
             "default": "—",
-            "note": "sample,tool,msa_dir,clustering_tsv — one row per tool run."
+            "note": "sample,tool,msa_dir,clustering_tsv,input_fasta — one row per tool run."
         },
         { "mode": "post", "name": "--pre_id_registry", "default": "—", "note": "PRE id_registry.tsv." },
         { "mode": "post", "name": "--pre_universe_fasta", "default": "—", "note": "PRE combined_decoy.faa." },

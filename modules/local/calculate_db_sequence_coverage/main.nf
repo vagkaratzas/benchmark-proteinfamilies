@@ -8,7 +8,7 @@ process CALCULATE_DB_SEQUENCE_COVERAGE {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    tuple val(meta), path(original_counts)
+    tuple val(meta), path(original_counts), path(input_fasta, stageAs: 'input.fasta')
     path metadata
     path msa_root
     path id_registry
@@ -27,6 +27,7 @@ process CALCULATE_DB_SEQUENCE_COVERAGE {
     task.ext.when == null || task.ext.when
 
     script:
+    def inputFastaArg = input_fasta ? '--input_fasta input.fasta' : ''
     """
     export PYTHONPATH="\$PWD:\${PYTHONPATH:-}"
     calculate_db_sequence_coverage.py \\
@@ -38,7 +39,8 @@ process CALCULATE_DB_SEQUENCE_COVERAGE {
         --pre_universe_sha256 ${pre_universe_sha256} \\
         --output sequence_coverage.txt \\
         --sample '${meta.id}' \\
-        --tool '${meta.tool}'
+        --tool '${meta.tool}' \\
+        ${inputFastaArg}
     """
 
     stub:

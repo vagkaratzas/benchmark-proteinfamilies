@@ -47,6 +47,10 @@ COORD_PATTERNS = (
 )
 
 
+# PRE writes this version; a registry without the marker predates it ("legacy").
+REGISTRY_VERSION = "2"
+
+
 @dataclass
 class Registry:
     rows: Dict[str, Dict[str, str]]
@@ -54,6 +58,7 @@ class Registry:
     ambiguous_aliases: Dict[str, Set[str]]
     parent_index: Dict[str, Set[str]]
     sequences: Dict[str, str] = field(default_factory=dict)
+    header: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -201,10 +206,26 @@ def _read_registry_rows(registry_tsv: Union[str, Path]) -> List[Dict[str, str]]:
     return list(csv.DictReader(io.StringIO("\n".join(lines)), delimiter="\t"))
 
 
+def read_registry_header(registry_tsv: Union[str, Path]) -> Dict[str, str]:
+    """The registry's `# key=value` lines."""
+    header = {}
+    for line in Path(registry_tsv).read_text().splitlines():
+        if line.startswith("#"):
+            key, _, value = line.lstrip("#").partition("=")
+            header[key.strip()] = value.strip()
+    return header
+
+
 def load_registry(
     registry_tsv: Union[str, Path], universe_fasta: Optional[Union[str, Path]] = None
 ) -> Registry:
-    registry = Registry(rows={}, alias_index={}, ambiguous_aliases={}, parent_index={})
+    header = read_registry_header(registry_tsv)
+    version = header.get("registry_version")
+    if version not in (None, REGISTRY_VERSION):
+        raise ValueError(f"Unknown registry_version in {registry_tsv}: {version!r}")
+    registry = Registry(
+        rows={}, alias_index={}, ambiguous_aliases={}, parent_index={}, header=header
+    )
 
     for row in _read_registry_rows(registry_tsv):
         universe_id = row["universe_id"]
@@ -216,7 +237,8 @@ def load_registry(
         if parent_id and parent_id != "-":
             registry.parent_index.setdefault(parent_id, set()).add(universe_id)
 
-        for alias in _aliases_for_row(row):
+        # Opaque ids need no alias, and a source accession may equal another row's opaque id.
+        for alias in _aliases_for_row(row) if version is None else {universe_id}:
             _add_alias(registry, alias, universe_id)
 
     if universe_fasta is not None:

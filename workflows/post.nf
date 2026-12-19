@@ -1,4 +1,5 @@
 include { VALIDATE_POST_SAMPLESHEET } from '../subworkflows/local/validate_post_samplesheet/main'
+include { VERIFY_UNIVERSE           } from '../modules/local/verify_universe/main'
 include { SCORE_SAMPLES             } from '../subworkflows/local/score_samples/main'
 include { REPORT_BENCHMARK          } from '../subworkflows/local/report_benchmark/main'
 
@@ -32,7 +33,6 @@ workflow POST {
 
     // The PRE outputs are read once and shared by every downstream module. They are value
     // channels so each one is re-emitted for every sample instead of being consumed by the first.
-    ch_registry      = channel.value(file(pre_id_registry, checkIfExists: true))
     ch_universe      = channel.value(file(pre_universe_fasta, checkIfExists: true))
     ch_universe_sha  = channel.value(file(pre_universe_sha256, checkIfExists: true))
     ch_metadata      = channel.value(file(pre_sampled_metadata, checkIfExists: true))
@@ -42,6 +42,25 @@ workflow POST {
     // ordinary path inputs and re-exported onto PYTHONPATH inside each module's script block.
     ch_benchmark_ids = channel.value(file("${projectDir}/bin/benchmark_ids.py", checkIfExists: true))
     ch_post_common   = channel.value(file("${projectDir}/bin/post_common.py", checkIfExists: true))
+
+    VERIFY_UNIVERSE(
+        file(pre_id_registry, checkIfExists: true),
+        ch_universe,
+        ch_universe_sha,
+        ch_metadata,
+        ch_sampled_fasta,
+        ch_benchmark_ids,
+        ch_post_common,
+        file("${projectDir}/bin/prepare_benchmark_fasta.py", checkIfExists: true)
+    )
+
+    // Scoring takes the registry from the check, so no row is scored before it has passed.
+    ch_registry = VERIFY_UNIVERSE.out.note.map { note ->
+        if (note.trim()) {
+            log.warn note.trim()
+        }
+        file(pre_id_registry)
+    }
 
     ch_multiqc_config  = channel.value(file("${projectDir}/assets/multiqc_config.yml", checkIfExists: true))
     ch_comparison_meta = channel.value([id: 'comparison', tool: 'comparison'])

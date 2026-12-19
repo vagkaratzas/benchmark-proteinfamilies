@@ -24,6 +24,10 @@ input:
         type: file
         description: "Per-family original sequence counts from CALCULATE_SEQUENCE_STATS."
         pattern: "*.txt"
+    - input_fasta:
+        type: file
+        description: "Optional FASTA the benchmarked tool consumed, or `[]`."
+        pattern: "*.{faa,fasta}"
   - - metadata:
         type: file
         description: "Sampled family metadata CSV emitted by PRE."
@@ -60,7 +64,7 @@ output:
             e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
       - "sequence_coverage.txt":
           type: file
-          description: "Per-db-layer sequence coverage."
+          description: "Per-db-layer sequence coverage, and input loss when `input_fasta` is given."
           pattern: "sequence_coverage.txt"
   versions_python:
     - - ${task.process}:

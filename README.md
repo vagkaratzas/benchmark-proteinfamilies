@@ -82,7 +82,7 @@ An example run command looks like this:
 
 ```
 pre/combined_decoy.faa                             <- feed this to the family-generation tools
-pre/families/sampled/id_registry.tsv
+pre/id_registry.tsv
 pre/universe.sha256
 pre/families/sampled/sampled_fasta/                <- the curated originals
 pre/families/sampled/updated_sampled_metadata.csv
@@ -103,9 +103,9 @@ During the `post` `workflow_mode`, generated full-family MSAs are compared with 
 POST is samplesheet-driven:
 
 ```
-sample,tool,msa_dir,clustering_tsv
-run_1,proteinfamilies,/path/to/full_msa/filtered/hhsuite_reformat/use_case,/path/to/mmseqs/use_case.tsv
-run_2,mgnifams,/path/to/full_msa,
+sample,tool,msa_dir,clustering_tsv,input_fasta
+run_1,proteinfamilies,/path/to/full_msa/filtered/hhsuite_reformat/use_case,/path/to/mmseqs/use_case.tsv,/path/to/qc/use_case/use_case.faa
+run_2,mgnifams,/path/to/full_msa,,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
@@ -116,15 +116,22 @@ optional. When it is present, POST runs the clustering investigation, cross-chec
 uses that cross-check to detect exactly this seed-MSA misconfiguration; when absent, that process is
 skipped.
 
+`input_fasta` is optional: the uncompressed FASTA the tool consumed after its own preprocessing
+(proteinfamilies 3.0.0: `qc/<id>/<id>.faa`). Every record must be a sequence of this universe under
+its universe id, and every MSA member must be in it, or the run fails. POST then reports
+`input_loss`, the curated sequences that preprocessing dropped. Take `msa_dir` and `input_fasta` from
+the same tool run: members are checked by id only, so POST cannot see a mismatch between the two.
+
 `sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
-digit. The full paths of `msa_dir` and `clustering_tsv` must not contain any of `$ * ? [ ] { } \`.
+digit. The full paths of `msa_dir`, `clustering_tsv` and `input_fasta` must not contain any of
+`$ * ? [ ] { } \`.
 
 A configuration file must provide the PRE outputs used to build the tool input:
 
 ```
 workflow_mode          = 'post'
 post_samplesheet       = '/path/to/post_samplesheet.csv'
-pre_id_registry        = '/path/to/pre/families/sampled/id_registry.tsv'
+pre_id_registry        = '/path/to/pre/id_registry.tsv'
 pre_universe_fasta     = '/path/to/pre/families/sampled/combined_decoy.faa'
 pre_universe_sha256    = '/path/to/pre/families/sampled/universe.sha256'
 pre_sampled_metadata   = '/path/to/pre/families/sampled/sampled_metadata.csv'
@@ -138,7 +145,11 @@ skip_multiqc           = false
 > **The tool runs and the PRE artefacts must come from the same experiment.** POST verifies
 > `universe.sha256` and refuses to score a samplesheet against a universe it was not built from. If
 > you point POST at tool outputs produced from _different_ input, it fails with a high
-> `unmapped_fraction` rather than silently reporting zeros.
+> `unmapped_fraction` rather than silently reporting zeros. Universe ids repeat across PRE runs
+> (`bm0000001` is in every universe), so only `input_fasta` shows that a tool used _this_ universe.
+> POST also checks, before scoring, that the registry, universe and sampled references come from one
+> PRE run. A registry from before `# registry_version=2` passes with a warning: its references
+> cannot be checked.
 
 An example run command looks like this:
 `nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post -resume`
@@ -157,6 +168,7 @@ pipeline_info/                         software_versions.yml
 ```
 
 - `family_metrics.tsv`: one row for every generated/original pair with a non-empty `universe_id` intersection. `precision_denom=|G|`, `recall_denom=|O|`, `f1` is their harmonic mean, and `jaccard_denom=|G union O|`.
+- `sequence_coverage.txt`: curated sequences recovered per `db_layer`. `input_loss` counts those absent from `input_fasta`, lost before family generation (empty without `input_fasta`).
 - `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`.
 - `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the

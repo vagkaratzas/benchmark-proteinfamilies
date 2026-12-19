@@ -15,7 +15,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-from benchmark_ids import resolve
+from benchmark_ids import resolve, sha1_of
 
 
 # POST is tool-agnostic, so it cannot assume an output extension. This list is the union of what
@@ -124,6 +124,24 @@ def verify_universe_checksum(universe_fasta, checksum_file):
             f"but {checksum_file} contains {expected}"
         )
     return observed
+
+
+def read_sequence_hashes(fasta):
+    """{id: seq_sha1} of a FASTA; aborts on a repeated id."""
+    from Bio import SeqIO
+
+    hashes = {}
+    with open_text(fasta) as handle:
+        for record in SeqIO.parse(handle, "fasta"):
+            if record.id in hashes:
+                raise SystemExit(f"Repeated id in {fasta}: {record.id}")
+            # Upper case first: in a plain FASTA, lowercase is a masked residue, not an insert.
+            hashes[record.id] = sha1_of(str(record.seq).upper())
+    return hashes
+
+
+def examples(ids):
+    return ", ".join(sorted(ids)[:5])
 
 
 def read_metadata_rows(metadata_file):

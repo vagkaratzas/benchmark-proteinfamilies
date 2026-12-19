@@ -19,7 +19,7 @@ include { INVESTIGATE_MATCHED_ORIGINALS  } from '../../../modules/local/investig
 workflow SCORE_SAMPLES {
 
     take:
-    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv ] per samplesheet row
+    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv, input_fasta ] per samplesheet row
     registry         // PRE id_registry.tsv
     universe         // PRE combined_decoy.faa
     universe_sha256  // PRE universe.sha256
@@ -38,8 +38,8 @@ workflow SCORE_SAMPLES {
     main:
     // Every module below reads PREPARE_RUN's msas/, so a rejected run publishes no score file.
     PREPARE_RUN(
-        samples.map { meta, msas, _clustering_tsv ->
-            msas.isDirectory() ? [ meta, msas, [] ] : [ meta, [], msas ]
+        samples.map { meta, msas, _clustering_tsv, input_fasta ->
+            msas.isDirectory() ? [ meta, msas, [], input_fasta ] : [ meta, [], msas, input_fasta ]
         },
         registry,
         universe,
@@ -52,7 +52,7 @@ workflow SCORE_SAMPLES {
     )
 
     ch_runs = PREPARE_RUN.out.msas
-        .join(samples.map { meta, _msas, clustering_tsv -> [ meta, clustering_tsv ] })
+        .join(samples.map { meta, _msas, clustering_tsv, _input_fasta -> [ meta, clustering_tsv ] })
 
     // Split the tool's sequences into curated originals / decoys / unknowns. The original
     // counts feed the coverage denominator, so this runs before coverage.
@@ -66,7 +66,8 @@ workflow SCORE_SAMPLES {
     )
 
     CALCULATE_DB_SEQUENCE_COVERAGE(
-        CALCULATE_SEQUENCE_STATS.out.original_count,
+        CALCULATE_SEQUENCE_STATS.out.original_count
+            .join(samples.map { meta, _msas, _clustering_tsv, input_fasta -> [ meta, input_fasta ] }),
         metadata,
         sampled_fasta,
         registry,

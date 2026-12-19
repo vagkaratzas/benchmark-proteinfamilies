@@ -62,7 +62,10 @@ sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and e
   comparison key for every metric.** Opaque, `bm<7 digits>`: families numbered in sorted
   `(db_layer, family, source_id)` order, then decoys in sorted `source_id` order. Tools rewrite `/`
   to `_` and read `_<start>_<end>` as a slice, so a source id in the universe could come back
-  looking like another record's; an opaque id has no suffix to rewrite.
+  looking like another record's; an opaque id has no suffix to rewrite. Opaque ids repeat across PRE
+  runs, so ids alone never show which universe a file belongs to: `VERIFY_UNIVERSE` compares the
+  registry with the universe FASTA by `seq_sha1` and with the sampled references by digest, and the
+  optional `input_fasta` column ties a tool run to the universe by sequence.
 - `source_id` — the cleaned source header (`.|=` -> `_`). Two records whose cleaned ids collide
   share one `universe_id` only if their ungapped sequences are equal; otherwise PRE fails.
 - `parent_id` — protein accession. **Reporting only. Never a scoring key** — collapsing to the
@@ -71,7 +74,9 @@ sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and e
 - `source_type ∈ {family, decoy}` — authoritative. Decoys are never inferred from ID shape.
 
 `bin/benchmark_ids.py` resolves an observed ID via a **forward alias index** built from registry
-rows, plus an unordered coordinate lattice; when several candidates survive it disambiguates on the
+rows (exact ids only for a version 2 registry: a source accession may equal another row's opaque id;
+legacy registries, without the version line, also get `parent_id` aliases), plus an unordered
+coordinate lattice; when several candidates survive it disambiguates on the
 observed **sequence** (`seq_sha1`, then substring containment). Ambiguity is a first-class status,
 never resolved arbitrarily.
 
@@ -177,22 +182,24 @@ and `pipeline_completion`.
   emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then generates decoys via DIAMOND
   BLASTP against SwissProt and emits `combined_decoy.faa` + `universe.sha256`.
 - **`workflows/post.nf`** — samplesheet-driven, one `meta` map per row, per-`${meta.id}` publishDir.
-  `PREPARE_RUN` first turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
+  `VERIFY_UNIVERSE` runs once and scoring takes the registry from it, so no row is scored before it
+  passes. `PREPARE_RUN` then turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
   applies the ID gates; every scoring module reads that, so a rejected row publishes no score file.
   Jaccard, per-family P/R/F1, split/merge topology, decoy recruitment, coverage, scorecard,
   cross-run comparison, MultiQC.
 
 ### Layout
 
-- `modules/local/` — 28 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
+- `modules/local/` — 29 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
   `tag`, a `label` and a `stub:` block. `modules/nf-core/` — DIAMOND (`makedb`, `blastp`), MultiQC.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 24 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
+- `bin/` — 25 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+  `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 12 Python test files (34 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 13 Python test files (44 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -266,13 +273,17 @@ never conflate them.
 ## POST samplesheet
 
 ```
-sample,tool,msa_dir,clustering_tsv
+sample,tool,msa_dir,clustering_tsv,input_fasta
 ```
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
 directory, or a `.tar.gz` / `.tgz` of it, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
 cross-checks MSA completeness, and `INVESTIGATE_MATCHED_ORIGINALS` is gated on it declaratively via
 `ext.when = { meta.has_clustering }` in `conf/modules.config` — not by an `if` in the workflow.
+
+`input_fasta` is optional: the FASTA the tool consumed. `PREPARE_RUN` checks its records against the
+registry by sequence and the MSA members against it by id only, since tools trim and realign.
+`CALCULATE_DB_SEQUENCE_COVERAGE` reports the originals absent from it as `input_loss`.
 
 `hmm_dir` and `generated_fasta_dir` were deliberately removed: nothing consumed the former, and the
 latter was redundant with `msa_dir` and silently broken (it filtered on `.fasta.gz` while both
@@ -309,7 +320,7 @@ extracted.
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 107 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
+# 117 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.

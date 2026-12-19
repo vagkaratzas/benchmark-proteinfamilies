@@ -1,0 +1,92 @@
+{
+    "pre_universe - version 2 registry - no note - stub": {
+        "content": [
+            {
+                "0": [
+                    ""
+                ],
+                "1": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "2": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "note": [
+                    ""
+                ],
+                "versions_biopython": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-19T11:25:50.19659105",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "pre_universe - version 2 registry - no note": {
+        "content": [
+            {
+                "0": [
+                    ""
+                ],
+                "1": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "2": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "note": [
+                    ""
+                ],
+                "versions_biopython": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "VERIFY_UNIVERSE",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-19T11:25:37.923276168",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}
