@@ -52,7 +52,17 @@ class SeedReplayTest(unittest.TestCase):
             text=True,
         )
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-        return {name: (run / "out" / "pre" / name).read_bytes() for name in OUTPUTS}
+        universe = {name: (run / "out" / "pre" / name).read_bytes() for name in OUTPUTS}
+        # The fixture samples the same families under any seed, so equal outputs alone would not
+        # show that a sampling step was given the seed.
+        commands = "".join(
+            path.read_text() for path in run.glob("work/*/*/.command.sh")
+        )
+        self.assertEqual(
+            re.findall(r"--seed\s+(\S+)", commands),
+            [self.header(universe, "seed")] * 3,
+        )
+        return universe
 
     def header(self, universe, key):
         match = re.search(
