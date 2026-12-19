@@ -25,12 +25,19 @@ workflow VALIDATE_POST_SAMPLESHEET {
     samplesheet
 
     emit:
-    channel.fromPath(samplesheet, checkIfExists: true)
-        .splitCsv(header: true)
-        // `.collect()` gathers every row before validating, so `seen` can span the whole
-        // samplesheet: duplicate detection is impossible if rows are checked one at a time.
-        .collect()
-        .flatMap { rows ->
+    channel.fromPath(samplesheet, glob: false, checkIfExists: true)
+        // The whole samplesheet at once, so `seen` can span it: duplicate detection is impossible if
+        // rows are checked one at a time.
+        .flatMap { sheet ->
+            def rows = sheet.splitCsv(header: true)
+            if (!rows) {
+                error "POST samplesheet has no rows: ${sheet}"
+            }
+            // Of two columns with one name only the last would be read.
+            def columns = sheet.splitCsv(limit: 1)[0]
+            if (columns.toSet().size() < columns.size()) {
+                error "POST samplesheet has two columns of one name: ${columns.join(',')}"
+            }
             def seen = [] as Set
             rows.collect { row ->
                 def sample = row.sample?.toString()?.trim()

@@ -90,7 +90,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 117 nf-tests, 48 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 120 nf-tests, 48 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - Versions collected on the `versions` topic into `pipeline_info/software_versions.yml`.
 - `nextflow lint` as a `pre-commit` hook.
@@ -117,6 +117,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 - A source accession that looks like an opaque id (`bm0000001` on row `bm0000002`) made that id
   ambiguous in POST. A version 2 registry now resolves by exact universe id only.
+- `--post_samplesheet 'runs[1].csv'` beside `runs1.csv` scored `runs1.csv`. The name is now literal. A
+  samplesheet without rows, or with two columns of one name, now fails.
 - Samplesheet paths were read as glob patterns. They are now literal, and a full path holding any of
   `$ * ? [ ] { } \` is rejected: Nextflow stages inputs unquoted, so `arm[1].tar.gz` beside
   `arm1.tar.gz` would score `arm1.tar.gz`. A `clustering_tsv` named like a PRE output
