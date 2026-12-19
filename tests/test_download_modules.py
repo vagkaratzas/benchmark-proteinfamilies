@@ -1,5 +1,7 @@
+import io
 import re
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -54,6 +56,31 @@ class DownloadScripts(unittest.TestCase):
                         self.assertEqual(result.returncode, code, result.stderr)
                         for folder in folders if code else ():
                             self.assertIn(f"extract/{folder}/{name}", result.stderr)
+
+    def test_a_repeated_member_in_an_archive_is_not_extracted(self):
+        for db in ("hamap", "ncbifam", "panther"):
+            script = (REPO / f"modules/local/download_{db}/main.nf").read_text()
+            # From the archive check to the extraction, as Nextflow writes them into .command.sh.
+            steps = re.search(r"\n\s*(if tar -tzf.*?-C extract)\n", script, re.S).group(
+                1
+            )
+            steps = steps.replace("\\\\", "\\").replace("\\$", "$")
+            archive = re.search(r"tar -tzf (\S+)", steps).group(1)
+            for names, code in ((("a/x", "a/x"), 1), (("a/x", "b/x"), 0)):
+                with self.subTest(db=db, names=names):
+                    with tempfile.TemporaryDirectory() as tmp:
+                        (Path(tmp) / "extract").mkdir()
+                        with tarfile.open(Path(tmp) / archive, "w:gz") as tar:
+                            for name in names:
+                                info = tarfile.TarInfo(name)
+                                tar.addfile(info, io.BytesIO())
+                        result = subprocess.run(
+                            ["bash", "-ue", "-c", steps],
+                            cwd=tmp,
+                            capture_output=True,
+                            text=True,
+                        )
+                        self.assertEqual(result.returncode, code, result.stderr)
 
 
 if __name__ == "__main__":

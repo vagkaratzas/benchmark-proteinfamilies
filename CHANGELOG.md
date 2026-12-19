@@ -129,7 +129,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   pass `--proto '=https,file' --proto-redir '=https'`; a PRE run stops before any task if a
   `*_latest_link` is not an `https://` or `file://` URL made of letters, digits and `._~/:?=&%+-`.
 - A HAMAP, NCBIFAM or PANTHER archive with two alignment files of one name in different folders kept
-  only one of them. The download now fails and names both.
+  only one of them, and so did an archive holding one member path twice. The download now fails.
 - `panther_latest_link` pointed at PANTHER 19.0, gone from `current_release`; it now fetches
   PANTHER 20.0 (`panther_version` `20.0`). The HAMAP link (`.../hamap/old/hamap_alignments.tar.gz`)
   returns 404 and the provider no longer serves an alignment archive, so `skip_hamap` now defaults

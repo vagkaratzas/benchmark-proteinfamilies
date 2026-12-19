@@ -23,6 +23,8 @@ process DOWNLOAD_PANTHER {
     echo "[WARN] The PANTHER FASTA/MSA archive is large; ensure the work directory and --outdir have sufficient storage." >&2
     curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o panther.tgz '${params.panther_latest_link}'
     mkdir -p extract panther
+    # tar would write a repeated member over the first one.
+    if tar -tzf panther.tgz | sort | uniq -d | grep .; then echo "Repeated members in panther.tgz" >&2; exit 1; fi
     tar -xzf panther.tgz -C extract
     # The move below flattens the archive: a second file of the same name would replace the first.
     find extract -type f -name '*.fasta' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
