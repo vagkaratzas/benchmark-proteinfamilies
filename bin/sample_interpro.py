@@ -11,6 +11,7 @@ reproduce one specific PRE run.
 """
 
 import argparse
+import numpy as np
 import pandas as pd
 import re
 from pathlib import Path
@@ -139,6 +140,8 @@ def sample_entries(df, tree_nodes, num_per_db, logfile, seed=None):
 
     db_groups = df.groupby("db")
     samples_per_db = {db: [] for db in db_groups.groups}
+    # One stream for all picks: an integer given to each `sample` call would repeat the same draw.
+    rng = np.random.RandomState(seed)
 
     # Work through rounds, one pick per db in each round
     for round_i in range(num_per_db):
@@ -147,7 +150,7 @@ def sample_entries(df, tree_nodes, num_per_db, logfile, seed=None):
             if available.empty:
                 continue
 
-            picked_row = available.sample(n=1, random_state=seed).iloc[0]
+            picked_row = available.sample(n=1, random_state=rng).iloc[0]
             ipr = picked_row["interpro_id"]
             samples_per_db[db].append(picked_row)
             selected.add(ipr)

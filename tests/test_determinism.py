@@ -96,6 +96,29 @@ class DeterminismTest(unittest.TestCase):
                 self.sample_interpro(tmp / "seeded_b", seed=123),
             )
 
+    def test_sample_interpro_seeded_picks_are_independent(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            metadata, tree = self.write_interpro_pool(tmp)
+            # Two databases of one size, and no entry in the tree, as most InterPro entries are.
+            rows = metadata.read_text().splitlines()
+            rows += [row.replace("\tPFAM\tPF", "\tPANTHER\tPTHR") for row in rows[1:]]
+            metadata.write_text("\n".join(rows) + "\n")
+            tree.write_text("IPR999999::Other\n")
+            output = tmp / "sampled.csv"
+            run_command(
+                [sys.executable, str(REPO / "bin" / "sample_interpro.py")]
+                + ["--interpro_file", str(metadata), "--tree_file", str(tree)]
+                + ["--min_membership", "1", "--num_per_db", "20", "--seed", "123"]
+                + ["--logfile", str(tmp / "log"), "--output", str(output)]
+            )
+            picks = {"PFAM": [], "PANTHER": []}
+            for row in output.read_text().splitlines()[1:]:
+                ipr, db = row.split(",")[:2]
+                picks[db].append(ipr)
+            self.assertEqual(len(set(picks["PFAM"])), 20)
+            self.assertNotEqual(picks["PFAM"], picks["PANTHER"])
+
     def test_sample_interpro_unseeded_runs_differ(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             tmp = Path(tmpdir)
