@@ -35,14 +35,16 @@ along with unrelated sequences from UniProt-SwissProt.
 A configuration file can provide the following paths:
 
 ```
-interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
-interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
-skip_hamap            = false
-hamap_db              = '/path/to/hamap/hamap_alignments'
-ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
-panther_db            = '/path/to/panther/msa/PANTHER20.0_fasta'
-pfam_db               = '/path/to/pfam/37.2/seed/alignments'
-swissprot_db          = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
+params {
+    interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
+    interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
+    skip_hamap            = false
+    hamap_db              = '/path/to/hamap/hamap_alignments'
+    ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
+    panther_db            = '/path/to/panther/msa/PANTHER20.0_fasta'
+    pfam_db               = '/path/to/pfam/37.2/seed/alignments'
+    swissprot_db          = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
+}
 ```
 
 When any of these seven `*_db` parameters is `null`, the PRE workflow downloads that database from
@@ -77,7 +79,7 @@ pool per PRE run is the sampling design. Comparability across tool runs comes fr
 against the same universe, which `universe.sha256` enforces, not from seeding.
 
 An example run command looks like this:
-`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode pre -resume`
+`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode pre --outdir results -resume`
 
 **PRE produces the artefacts POST needs:**
 
@@ -165,17 +167,19 @@ digit. The full paths of `msa_dir`, `clustering_tsv`, `input_fasta` and `trace` 
 A configuration file must provide the PRE outputs used to build the tool input:
 
 ```
-workflow_mode          = 'post'
-post_samplesheet       = '/path/to/post_samplesheet.csv'
-pre_id_registry        = '/path/to/pre/id_registry.tsv'
-pre_universe_fasta     = '/path/to/pre/combined_decoy.faa'
-pre_universe_sha256    = '/path/to/pre/universe.sha256'
-pre_sampled_metadata   = '/path/to/pre/families/sampled/updated_sampled_metadata.csv'
-pre_sampled_fasta_dir  = '/path/to/pre/families/sampled/sampled_fasta'
-association_threshold  = 0.1
-min_intersection_size  = 3
-scorecard_weights      = null
-skip_multiqc           = false
+params {
+    workflow_mode          = 'post'
+    post_samplesheet       = '/path/to/post_samplesheet.csv'
+    pre_id_registry        = '/path/to/pre/id_registry.tsv'
+    pre_universe_fasta     = '/path/to/pre/combined_decoy.faa'
+    pre_universe_sha256    = '/path/to/pre/universe.sha256'
+    pre_sampled_metadata   = '/path/to/pre/families/sampled/updated_sampled_metadata.csv'
+    pre_sampled_fasta_dir  = '/path/to/pre/families/sampled/sampled_fasta'
+    association_threshold  = 0.1
+    min_intersection_size  = 3
+    scorecard_weights      = null
+    skip_multiqc           = false
+}
 ```
 
 > **The tool runs and the PRE artefacts must come from the same experiment.** Universe ids repeat
@@ -188,7 +192,7 @@ skip_multiqc           = false
 > cannot be checked.
 
 An example run command looks like this:
-`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post -resume`
+`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post --outdir results -resume`
 
 ### POST output
 
