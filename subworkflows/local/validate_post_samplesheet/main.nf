@@ -29,12 +29,12 @@ workflow VALIDATE_POST_SAMPLESHEET {
         // The whole samplesheet at once, so `seen` can span it: duplicate detection is impossible if
         // rows are checked one at a time.
         .flatMap { sheet ->
-            def rows = sheet.splitCsv(header: true)
+            def rows = sheet.splitCsv(header: true, quote: '"')
             if (!rows) {
                 error "POST samplesheet has no rows: ${sheet}"
             }
             // Of two columns with one name only the last would be read.
-            def columns = sheet.splitCsv(limit: 1)[0]
+            def columns = sheet.splitCsv(limit: 1, quote: '"')[0]
             if (columns.toSet().size() < columns.size()) {
                 error "POST samplesheet has two columns of one name: ${columns.join(',')}"
             }
@@ -43,7 +43,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
             if (unknown) {
                 error "POST samplesheet has unknown columns: ${unknown.join(',')}"
             }
-            sheet.splitCsv().eachWithIndex { fields, index ->
+            sheet.splitCsv(quote: '"').eachWithIndex { fields, index ->
                 if (fields.size() > columns.size()) {
                     error "POST samplesheet line ${index + 1} has ${fields.size()} fields for ${columns.size()} columns"
                 }

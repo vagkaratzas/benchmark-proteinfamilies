@@ -251,6 +251,9 @@ nextflow_workflow {
         'bracketed name beside its glob match': [
             'sample,tool,msa_dir,clustering_tsv;clean,tool_clean,FIXTURES/tool_clean,', null
         ],
+        'quoted header and a quoted path with a comma': [
+            '"sample","tool","msa_dir",clustering_tsv;clean,tool_clean,"OUT/tool,clean",', null
+        ],
         'header only': [
             'sample,tool,msa_dir,clustering_tsv', 'POST samplesheet has no rows'
         ],
@@ -277,8 +280,9 @@ nextflow_workflow {
                     """
                     def fixtures = params.fixture_dir + "/universe"
                     file(params.outdir + "/runs1.csv").text = "sample,tool,msa_dir,clustering_tsv\\nsibling,tool_split," + fixtures + "/tool_split,\\n"
+                    file(fixtures + "/tool_clean").copyTo(params.outdir + "/tool,clean")
                     def sheet = file(params.outdir + "/runs[1].csv", glob: false)
-                    sheet.text = '${row[0]}'.replace(';', '\\n').replace('FIXTURES', fixtures) + '\\n'
+                    sheet.text = '${row[0]}'.replace(';', '\\n').replace('FIXTURES', fixtures).replace('OUT', params.outdir) + '\\n'
                     input[0] = sheet.toString()
                     input[1] = fixtures + "/id_registry.tsv"
                     input[2] = fixtures + "/combined_decoy.faa"

@@ -133,6 +133,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - `--post_samplesheet 'runs[1].csv'` beside `runs1.csv` scored `runs1.csv`. The name is now literal. A
   samplesheet without rows, with two columns of one name, with an unknown column (`input_fast`) or
   with a row longer than the header now fails: each of these dropped an `input_fasta` without a word.
+  Double-quoted fields are read as such, so a path may hold a comma.
 - `--min_universe_coverage` was rejected on the command line, where Nextflow 26 passes it as a string.
 - Samplesheet paths were read as glob patterns. They are now literal, and a full path holding any of
   `$ * ? [ ] { } \` is rejected: Nextflow stages inputs unquoted, so `arm[1].tar.gz` beside
