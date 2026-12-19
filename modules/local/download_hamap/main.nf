@@ -20,9 +20,8 @@ process DOWNLOAD_HAMAP {
     """
     curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o hamap_alignments.tar.gz '${params.hamap_latest_link}'
     mkdir -p extract hamap_alignments
-    # tar would write a repeated member over the first one.
-    if tar -tzf hamap_alignments.tar.gz | sort | uniq -d | grep .; then echo "Repeated members in hamap_alignments.tar.gz" >&2; exit 1; fi
-    tar -xzf hamap_alignments.tar.gz -C extract
+    # -k fails on a member that would overwrite another, however its path is spelled (x, ./x).
+    tar -xzkf hamap_alignments.tar.gz -C extract
     # The move below flattens the archive: a second file of the same name would replace the first.
     find extract -type f -name '*.msa' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
     find extract -type f -name '*.msa' -exec mv {} hamap_alignments/ \\;

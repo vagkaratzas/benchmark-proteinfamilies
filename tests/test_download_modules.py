@@ -60,13 +60,15 @@ class DownloadScripts(unittest.TestCase):
     def test_a_repeated_member_in_an_archive_is_not_extracted(self):
         for db in ("hamap", "ncbifam", "panther"):
             script = (REPO / f"modules/local/download_{db}/main.nf").read_text()
-            # From the archive check to the extraction, as Nextflow writes them into .command.sh.
-            steps = re.search(r"\n\s*(if tar -tzf.*?-C extract)\n", script, re.S).group(
-                1
-            )
-            steps = steps.replace("\\\\", "\\").replace("\\$", "$")
-            archive = re.search(r"tar -tzf (\S+)", steps).group(1)
-            for names, code in ((("a/x", "a/x"), 1), (("a/x", "b/x"), 0)):
+            # From the folders to the extraction, as Nextflow writes them into .command.sh.
+            steps = re.search(r"mkdir -p extract \S+\n(.*?-C extract)\n", script, re.S)
+            steps = steps.group(1).replace("\\\\", "\\").replace("\\$", "$")
+            archive = re.search(r"tar -xzk?f (\S+)", steps).group(1)
+            for names, code in (
+                (("a/x", "a/x"), 2),
+                (("a/x", "./a/x"), 2),
+                (("a/x", "b/x"), 0),
+            ):
                 with self.subTest(db=db, names=names):
                     with tempfile.TemporaryDirectory() as tmp:
                         (Path(tmp) / "extract").mkdir()
