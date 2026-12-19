@@ -71,13 +71,10 @@ class Resolution:
 def ungap(seq: str) -> str:
     """Reduce an aligned sequence to its bare residues, for comparing across alignments.
 
-    Drops gap characters and lowercase letters: in Stockholm, lowercase marks an insert column
-    relative to the model, so the same protein aligned into two families differs in case alone.
-    Comparing raw alignment strings would make those two look like different sequences.
+    Drops gap characters and ignores case: in Stockholm, lowercase marks a residue in an insert column,
+    so the same protein aligned into two families differs in gaps and case alone.
     """
-    return "".join(
-        char for char in str(seq) if char not in "-." and not char.islower()
-    ).upper()
+    return str(seq).replace("-", "").replace(".", "").upper()
 
 
 def sha1_of(seq: str) -> str:
@@ -482,8 +479,8 @@ def demo() -> None:
         assert collision.status == "ambiguous", collision
         assert collision.candidates == {"COLLIDE/1-10", "COLLIDE/20-30"}, collision
 
-        assert ungap("AC-d.eF") == "ACF"
-        assert sha1_of("M-G.gG") == sha1_of("MGG")
+        assert ungap("AC-d.eF") == "ACDEF"
+        assert sha1_of("M-G.gG") == sha1_of("MGGG")
         assert to_parent_id("2632373804_177_299/1-122") == "2632373804"
 
         members, frags, unmapped, ambiguous = canonicalise(

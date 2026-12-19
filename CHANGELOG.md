@@ -66,6 +66,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   A `-resume` of an unseeded PRE run draws a new seed and reruns from the sampling step; pass
   `--seed` to keep the cache. Every family pick takes the next number of the seeded stream; a seed
   used to repeat one draw, which picked one InterPro entry again and again.
+- Sequences keep every residue of the curated alignment, in upper case. Lowercase letters (insert
+  columns in Stockholm files) used to be deleted, which shortened 4.5 % of the Pfam 37.2 seed sequences.
 - PRE picks each InterPro entry at most once per run, for one database. Entries outside the InterPro
   tree could be picked again, so a family could be sampled twice.
 - `# references_sha256=<hex>` in the registry header: a digest of `updated_sampled_metadata.csv` and

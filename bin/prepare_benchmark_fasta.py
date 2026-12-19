@@ -137,9 +137,7 @@ def detect_format(file_path: Path) -> str:
 
 
 def ungap(seq: str) -> str:
-    return "".join(
-        char for char in str(seq) if char not in "-." and not char.islower()
-    ).upper()
+    return str(seq).replace("-", "").replace(".", "").upper()
 
 
 def sha1_of(seq: str) -> str:

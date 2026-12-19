@@ -69,6 +69,8 @@ sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and e
   optional `input_fasta` column ties a tool run to the universe by sequence.
 - `source_id` — the cleaned source header (`.|=` -> `_`). Two records whose cleaned ids collide
   share one `universe_id` only if their ungapped sequences are equal; otherwise PRE fails.
+  "Ungapped" drops `-` and `.` only and ignores case: lowercase letters are real residues. The rule
+  (`ungap`) is copied in three scripts; `tests/test_ungap.py` keeps the copies equal.
 - `parent_id` — protein accession. **Reporting only. Never a scoring key** — collapsing to the
   protein merges two unrelated curated domains of the same protein across families and inflates
   scores.

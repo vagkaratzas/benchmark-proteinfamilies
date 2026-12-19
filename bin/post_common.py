@@ -136,8 +136,7 @@ def read_sequence_hashes(fasta):
         for record in SeqIO.parse(handle, "fasta"):
             if record.id in hashes:
                 raise SystemExit(f"Repeated id in {fasta}: {record.id}")
-            # Upper case first: in a plain FASTA, lowercase is a masked residue, not an insert.
-            hashes[record.id] = sha1_of(str(record.seq).upper())
+            hashes[record.id] = sha1_of(str(record.seq))
     return hashes
 
 
