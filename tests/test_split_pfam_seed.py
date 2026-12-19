@@ -37,6 +37,14 @@ class SplitPfamSeedTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "INVALID and PF00001"):
             self.split(entry("INVALID\n#=GF AC   PF00001.1", 2))
 
+    def test_an_accession_line_without_exactly_one_accession_fails(self):
+        for accession in ("PF00001.1 PF00002.1", ""):
+            with self.subTest(accession):
+                with self.assertRaisesRegex(ValueError, "Not a Pfam accession"):
+                    self.split(entry(accession, 2))
+        with self.assertRaisesRegex(ValueError, "two accessions"):
+            self.split(entry("\n#=GF AC   PF00001.1", 2))
+
     def test_an_accession_that_is_a_path_fails(self):
         with tempfile.TemporaryDirectory() as outside:
             with self.assertRaisesRegex(ValueError, "Not a Pfam accession"):

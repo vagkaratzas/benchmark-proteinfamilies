@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 
-ACCESSION_RE = re.compile(r"^#=GF\s+AC\s+(\S+)")
+ACCESSION_RE = re.compile(r"^#=GF\s+AC\b(.*)")
 PFAM_ACCESSION_RE = re.compile(r"PF\d{5,}(\.\d+)?")
 
 
@@ -25,7 +25,7 @@ def open_text(path):
 def flush_entry(lines, accession, output_dir, written):
     if not lines:
         return 0
-    if not accession:
+    if accession is None:
         raise ValueError("Pfam seed entry is missing a #=GF AC accession line")
     # The accession becomes a file name.
     if not PFAM_ACCESSION_RE.fullmatch(accession):
@@ -54,11 +54,12 @@ def split_seed(input_path, output_dir):
             lines.append(line)
             match = ACCESSION_RE.match(line)
             if match:
-                if accession:
+                value = match.group(1).strip()
+                if accession is not None:
                     raise ValueError(
-                        f"Pfam seed entry has two accessions: {accession} and {match.group(1)}"
+                        f"Pfam seed entry has two accessions: {accession} and {value}"
                     )
-                accession = match.group(1)
+                accession = value
             if line.strip() == "//":
                 count += flush_entry(lines, accession, output_dir, written)
                 lines = []
