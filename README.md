@@ -15,7 +15,7 @@ Protein-family tools do not round-trip sequence IDs: mgnifams emits `1814953751/
 proteinfamilies emits `2632373804_177_299/1-122`, curated originals are keyed `Q9X1J3/1-250`. PRE
 therefore records identity at construction time in `id_registry.tsv`, and POST resolves every
 observed ID through it instead of guessing. Keep those three PRE files together — POST needs all of
-them, and it refuses to score a tool run against a universe it was not built from.
+them, and it checks that they belong together.
 
 Requires Nextflow >= 24.04.2. A container or conda profile is required alongside any executor profile.
 
@@ -142,11 +142,11 @@ scorecard_weights      = null
 skip_multiqc           = false
 ```
 
-> **The tool runs and the PRE artefacts must come from the same experiment.** POST verifies
-> `universe.sha256` and refuses to score a samplesheet against a universe it was not built from. If
-> you point POST at tool outputs produced from _different_ input, it fails with a high
-> `unmapped_fraction` rather than silently reporting zeros. Universe ids repeat across PRE runs
-> (`bm0000001` is in every universe), so only `input_fasta` shows that a tool used _this_ universe.
+> **The tool runs and the PRE artefacts must come from the same experiment.** Universe ids repeat
+> across PRE runs (`bm0000001` is in every universe), so the MSAs of a run on _another_ universe can
+> pass with an `unmapped_fraction` of 0 and get a plausible, wrong score. Give `input_fasta`: it is
+> the only check that the tool used _this_ universe. A high `unmapped_fraction` only catches ids that
+> are not in this universe at all.
 > POST also checks, before scoring, that the registry, universe and sampled references come from one
 > PRE run. A registry from before `# registry_version=2` passes with a warning: its references
 > cannot be checked.

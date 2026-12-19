@@ -166,7 +166,7 @@
             "points": [
                 "pre/combined_decoy.faa — feed this to the family-generation tool.",
                 "pre/id_registry.tsv — the identity ledger every POST metric resolves through.",
-                "pre/universe.sha256 — the checksum that ties a tool run to the universe it was produced from.",
+                "pre/universe.sha256 — the checksum of combined_decoy.faa, recorded in every result table.",
                 "pre/families/sampled/sampled_fasta/ — the curated originals.",
                 "pre/families/sampled/updated_sampled_metadata.csv — which family came from which database layer.",
                 "pre/databases/ — whatever was downloaded, kept for reuse."
@@ -240,7 +240,7 @@
             },
             "points": [
                 "Every metric downstream is a set intersection on universe_id strings resolved here — never on the raw text of a tool's IDs.",
-                "The universe checksum is verified at this point. POST refuses to score a samplesheet against a universe it was not built from: pointed at tool outputs made from different input, it fails with a high unmapped_fraction rather than silently reporting zeros.",
+                "The universe checksum is verified at this point. It covers the PRE files only: ids repeat across universes, so give input_fasta in the samplesheet to check that a tool run used this universe.",
                 "parent_id coverage is reported as auxiliary QC only and is not part of the ranking.",
                 "The original counts feed the coverage denominator, which is why this runs before coverage."
             ],
@@ -385,7 +385,7 @@
         },
         {
             "title": "The three PRE files travel together",
-            "body": "combined_decoy.faa, id_registry.tsv and universe.sha256 define one experiment. POST verifies the checksum and refuses to score a samplesheet against a universe it was not built from."
+            "body": "combined_decoy.faa, id_registry.tsv and universe.sha256 define one experiment. POST checks that they belong together before it scores any run; input_fasta in the samplesheet ties a tool run to them."
         },
         {
             "title": "Read jaccard_qc.tsv before anything else",

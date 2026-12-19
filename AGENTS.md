@@ -85,8 +85,9 @@ other form), while `benchmark_ids.py` keeps both `/start-end` and `_start_end` w
 output. **PRE records truth; POST resolves drift.** Do not "unify" them.
 
 The failure mode is silence, so POST fails loudly: `unmapped_fraction` / `ambiguous_fraction` gates,
-full `unmapped.tsv` / `ambiguous.tsv` per run, and a `universe.sha256` check recorded in every result
-table so a samplesheet cannot be scored against a different universe than it was built from.
+full `unmapped.tsv` / `ambiguous.tsv` per run, and `universe.sha256`, checked and recorded in every
+result table. The checksum covers the PRE files only: that a _tool run_ used this universe shows from
+`input_fasta` alone, since ids repeat across universes and the unmapped gate does not see it.
 
 **Measured, on real tool output** (registries built from the exact FASTA each pipeline consumed —
 this needs no curated databases and is reproducible today):
