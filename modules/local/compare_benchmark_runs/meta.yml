@@ -36,6 +36,10 @@ input:
         type: file
         description: "Per-run db-layer sequence coverage."
         pattern: "*.txt"
+  - - runtime_files:
+        type: file
+        description: "Per-run `runtime.tsv` (CPU hours, wall time, task counts; empty cells for a run without a trace), left-joined by sample."
+        pattern: "*.tsv"
   - - benchmark_ids:
         type: file
         description: "`bin/benchmark_ids.py`, staged as a library (Nextflow puts bin/ on PATH, not PYTHONPATH)."

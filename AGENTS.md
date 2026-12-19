@@ -191,16 +191,16 @@ and `pipeline_completion`.
 
 ### Layout
 
-- `modules/local/` — 29 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
+- `modules/local/` — 30 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
   `tag`, a `label` and a `stub:` block. `modules/nf-core/` — DIAMOND (`makedb`, `blastp`), MultiQC.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 25 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+- `bin/` — 26 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 14 Python test files (49 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 15 Python test files (59 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -274,7 +274,7 @@ never conflate them.
 ## POST samplesheet
 
 ```
-sample,tool,msa_dir,clustering_tsv,input_fasta
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace
 ```
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
@@ -285,6 +285,13 @@ cross-checks MSA completeness, and `INVESTIGATE_MATCHED_ORIGINALS` is gated on i
 `input_fasta` is optional: the FASTA the tool consumed. `PREPARE_RUN` checks its records against the
 registry by sequence and the MSA members against it by id only, since tools trim and realign.
 `CALCULATE_DB_SEQUENCE_COVERAGE` reports the originals absent from it as `input_loss`.
+
+`trace` is optional: the Nextflow trace of the tool run, written with `conf/arms/trace.config`.
+`CALCULATE_RUNTIME` (after `PREPARE_RUN`, so a rejected run publishes none) writes `runtime.tsv`, one
+row per sample, empty cells without a trace; `compare_benchmark_runs.py` left-joins them by `sample`.
+Wall time is the latest `complete` minus the earliest `submit` over tasks that are not `CACHED`
+(a cached row repeats the timestamps of the run that made it); the trace config writes both as
+epoch milliseconds (`submit:num`), so a clock change or time zone cannot skew it.
 
 `hmm_dir` and `generated_fasta_dir` were deliberately removed: nothing consumed the former, and the
 latter was redundant with `msa_dir` and silently broken (it filtered on `.fasta.gz` while both
@@ -321,7 +328,7 @@ extracted.
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 123 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
+# 130 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.

@@ -208,7 +208,7 @@
             "properties": {
                 "post_samplesheet": {
                     "type": ["string", "null"],
-                    "description": "POST-only required CSV samplesheet with sample, tool, msa_dir, and optional clustering_tsv columns.",
+                    "description": "POST-only required CSV samplesheet with sample, tool, msa_dir, and optional clustering_tsv, input_fasta and trace columns.",
                     "default": null
                 },
                 "pre_id_registry": {

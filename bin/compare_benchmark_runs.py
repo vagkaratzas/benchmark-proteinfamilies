@@ -22,6 +22,7 @@ def parse_args():
     parser.add_argument("--family_metrics", nargs="+", required=True)
     parser.add_argument("--split_merge_summaries", nargs="+", required=True)
     parser.add_argument("--db_coverage_files", nargs="*", default=[])
+    parser.add_argument("--runtime_files", nargs="*", default=[])
     parser.add_argument("--output_csv", required=True)
     parser.add_argument("--mqc_csv", default="benchmark_comparison_mqc.csv")
     parser.add_argument(
@@ -52,7 +53,7 @@ def rows_from_files(paths, delimiter="\t"):
     return rows
 
 
-def comparison_frame(scorecards, split_summaries):
+def comparison_frame(scorecards, split_summaries, runtimes=()):
     score_df = pd.DataFrame(scorecards)
     split_df = pd.DataFrame(split_summaries)
     if score_df.empty:
@@ -88,6 +89,12 @@ def comparison_frame(scorecards, split_summaries):
         merged = score_df.merge(split_df, on=["sample", "tool"], how="left")
     else:
         merged = score_df
+
+    # Left join by sample: a run without a trace keeps its row, with empty runtime cells.
+    runtime_df = pd.DataFrame(runtimes)
+    if not runtime_df.empty:
+        runtime_df = runtime_df.drop(columns=["tool"]).drop_duplicates("sample")
+        merged = merged.merge(runtime_df, on="sample", how="left")
 
     merged = merged.sort_values(
         ["composite_exploratory", "sample", "tool"],
@@ -185,8 +192,9 @@ def main():
     family_metrics = rows_from_files(args.family_metrics)
     split_summaries = rows_from_files(args.split_merge_summaries)
     db_coverage = rows_from_files(args.db_coverage_files)
+    runtimes = rows_from_files(args.runtime_files)
 
-    comparison = comparison_frame(scorecards, split_summaries)
+    comparison = comparison_frame(scorecards, split_summaries, runtimes)
     write_comparison(args.output_csv, comparison)
     write_mqc_csv(args.mqc_csv, comparison)
     plot_f1_jaccard(family_metrics, args.f1_jaccard_plot)

@@ -104,9 +104,9 @@ During the `post` `workflow_mode`, generated full-family MSAs are compared with 
 POST is samplesheet-driven:
 
 ```
-sample,tool,msa_dir,clustering_tsv,input_fasta
-run_1,proteinfamilies,/path/to/full_msa/filtered/hhsuite_reformat/use_case,/path/to/mmseqs/use_case.tsv,/path/to/qc/use_case/use_case.faa
-run_2,mgnifams,/path/to/full_msa,,
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace
+run_1,proteinfamilies,/path/to/full_msa/filtered/hhsuite_reformat/use_case,/path/to/mmseqs/use_case.tsv,/path/to/qc/use_case/use_case.faa,/path/to/trace.txt
+run_2,mgnifams,/path/to/full_msa,,,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
@@ -123,8 +123,16 @@ its universe id, and every MSA member must be in it, or the run fails. POST then
 `input_loss`, the curated sequences that preprocessing dropped. Take `msa_dir` and `input_fasta` from
 the same tool run: members are checked by id only, so POST cannot see a mismatch between the two.
 
+`trace` is optional: the Nextflow trace file of the tool run, written with `-c conf/arms/trace.config`
+(it records `task_id,name,status,submit,complete,realtime,%cpu`, `submit` and `complete` as epoch
+milliseconds). POST reports CPU hours (the sum over `COMPLETED` tasks of `realtime` x `%cpu`) and wall
+time (the latest `complete` minus the earliest `submit` of the tasks that were not `CACHED`), beside
+the counts of completed, failed, cached and incomplete tasks, in `post/<sample>/runtime/runtime.tsv`
+and as columns of `benchmark_comparison.csv`. A run without a trace has empty cells there, not zero;
+a trace whose dates are formatted instead of epoch milliseconds gives CPU hours but no wall time.
+
 `sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
-digit. The full paths of `msa_dir`, `clustering_tsv` and `input_fasta` must not contain any of
+digit. The full paths of `msa_dir`, `clustering_tsv`, `input_fasta` and `trace` must not contain any of
 `$ * ? [ ] { } \`.
 
 A configuration file must provide the PRE outputs used to build the tool input:
@@ -164,6 +172,7 @@ post/<sample>/family_metrics/          family_metrics.tsv        (tp/fp/fn, P/R/
 post/<sample>/split_merge/             split_merge_summary.tsv, original_overlap_baseline.tsv
 post/<sample>/scorecard/               scorecard.tsv
 post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt
+post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
 pipeline_info/                         software_versions.yml
 ```

@@ -5,11 +5,11 @@ def shellWouldExpand(path) {
 }
 
 //
-// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv,input_fasta
+// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv,input_fasta,trace
 //
-// Emits one [ meta, msa_dir, clustering_tsv, input_fasta ] tuple per row. `msa_dir` is a directory
-// of MSAs or a .tar.gz / .tgz of them. `clustering_tsv` and `input_fasta` (the FASTA the tool consumed) are
-// optional and arrive as `[]` when absent, which is how a Nextflow `path` input models "no file".
+// Emits one [ meta, msa_dir, clustering_tsv, input_fasta, trace ] tuple per row. `msa_dir` is a directory
+// of MSAs or a .tar.gz / .tgz of them. `clustering_tsv`, `input_fasta` (the FASTA the tool consumed) and `trace` (its Nextflow
+// trace file) are optional and arrive as `[]` when absent, which is how a Nextflow `path` input models "no file".
 //
 // Every check here fails the whole run rather than dropping the offending row. A silently skipped
 // row would produce a benchmark report that simply omits a tool, which reads as a legitimate
@@ -39,7 +39,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 error "POST samplesheet has two columns of one name: ${columns.join(',')}"
             }
             // An unknown column, or a field past the last column, would be dropped without a word.
-            def unknown = columns - ['sample', 'tool', 'msa_dir', 'clustering_tsv', 'input_fasta']
+            def unknown = columns - ['sample', 'tool', 'msa_dir', 'clustering_tsv', 'input_fasta', 'trace']
             if (unknown) {
                 error "POST samplesheet has unknown columns: ${unknown.join(',')}"
             }
@@ -55,6 +55,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 def msa_dir = row.msa_dir?.toString()?.trim()
                 def clustering_tsv = row.clustering_tsv?.toString()?.trim()
                 def input_fasta = row.input_fasta?.toString()?.trim()
+                def trace_file = row.trace?.toString()?.trim()
 
                 if (!sample) {
                     error "POST samplesheet row is missing required sample"
@@ -83,7 +84,8 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 def msas = file(msa_dir, glob: false, checkIfExists: true)
                 def clustering = clustering_tsv ? file(clustering_tsv, glob: false, checkIfExists: true) : []
                 def consumed = input_fasta ? file(input_fasta, glob: false, checkIfExists: true) : []
-                [msa_dir: msas, clustering_tsv: clustering, input_fasta: consumed].each { column, path ->
+                def trace = trace_file ? file(trace_file, glob: false, checkIfExists: true) : []
+                [msa_dir: msas, clustering_tsv: clustering, input_fasta: consumed, trace: trace].each { column, path ->
                     if (path && shellWouldExpand(path)) {
                         error "POST samplesheet row ${sample}: the full path of ${column} must not contain any of \$ * ? [ ] { } \\ : ${path}"
                     }
@@ -98,6 +100,10 @@ workflow VALIDATE_POST_SAMPLESHEET {
                     error "POST samplesheet row ${sample}: input_fasta must be a file: ${input_fasta}"
                 }
 
+                if (trace && !trace.isFile()) {
+                    error "POST samplesheet row ${sample}: trace must be a file: ${trace_file}"
+                }
+
                 tuple(
                     // `has_clustering` rides in the meta map so conf/modules.config can gate
                     // INVESTIGATE_MATCHED_ORIGINALS on it with `ext.when`, keeping the branch out
@@ -105,7 +111,8 @@ workflow VALIDATE_POST_SAMPLESHEET {
                     [id: sample, tool: tool, has_clustering: clustering_tsv ? true : false],
                     msas,
                     clustering,
-                    consumed
+                    consumed,
+                    trace
                 )
             }
         }

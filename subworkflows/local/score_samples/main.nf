@@ -1,4 +1,5 @@
 include { PREPARE_RUN                    } from '../../../modules/local/prepare_run/main'
+include { CALCULATE_RUNTIME            } from '../../../modules/local/calculate_runtime/main'
 include { CALCULATE_SEQUENCE_STATS       } from '../../../modules/local/calculate_sequence_stats/main'
 include { CALCULATE_DB_SEQUENCE_COVERAGE } from '../../../modules/local/calculate_db_sequence_coverage/main'
 include { ANALYZE_RECRUITED_DECOYS       } from '../../../modules/local/analyze_recruited_decoys/main'
@@ -25,7 +26,7 @@ def directoryState(directory) {
 workflow SCORE_SAMPLES {
 
     take:
-    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv, input_fasta ] per samplesheet row
+    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv, input_fasta, trace ] per samplesheet row
     registry         // PRE id_registry.tsv
     universe         // PRE combined_decoy.faa
     universe_sha256  // PRE universe.sha256
@@ -44,7 +45,7 @@ workflow SCORE_SAMPLES {
     main:
     // Every module below reads PREPARE_RUN's msas/, so a rejected run publishes no score file.
     PREPARE_RUN(
-        samples.map { meta, msas, _clustering_tsv, input_fasta ->
+        samples.map { meta, msas, _clustering_tsv, input_fasta, _trace ->
             msas.isDirectory() ? [ meta, msas, [], input_fasta, directoryState(msas) ] : [ meta, [], msas, input_fasta, '' ]
         },
         registry,
@@ -58,7 +59,14 @@ workflow SCORE_SAMPLES {
     )
 
     ch_runs = PREPARE_RUN.out.msas
-        .join(samples.map { meta, _msas, clustering_tsv, _input_fasta -> [ meta, clustering_tsv ] })
+        .join(samples.map { meta, _msas, clustering_tsv, _input_fasta, _trace -> [ meta, clustering_tsv ] })
+
+    // Joined on PREPARE_RUN so that a rejected run publishes no runtime either.
+    CALCULATE_RUNTIME(
+        PREPARE_RUN.out.msas
+            .join(samples.map { meta, _msas, _clustering_tsv, _input_fasta, trace -> [ meta, trace ] })
+            .map { meta, _msas, trace -> [ meta, trace ] }
+    )
 
     // Split the tool's sequences into curated originals / decoys / unknowns. The original
     // counts feed the coverage denominator, so this runs before coverage.
@@ -73,7 +81,7 @@ workflow SCORE_SAMPLES {
 
     CALCULATE_DB_SEQUENCE_COVERAGE(
         CALCULATE_SEQUENCE_STATS.out.original_count
-            .join(samples.map { meta, _msas, _clustering_tsv, input_fasta -> [ meta, input_fasta ] }),
+            .join(samples.map { meta, _msas, _clustering_tsv, input_fasta, _trace -> [ meta, input_fasta ] }),
         metadata,
         sampled_fasta,
         registry,
@@ -179,6 +187,7 @@ workflow SCORE_SAMPLES {
     metrics   = CALCULATE_FAMILY_METRICS.out.metrics
     summary   = ANALYZE_SPLITS_MERGES.out.summary
     coverage  = CALCULATE_DB_SEQUENCE_COVERAGE.out.coverage
+    runtime   = CALCULATE_RUNTIME.out.runtime
     scorecard = COMPUTE_SCORECARD.out.scorecard
     decoys    = ANALYZE_RECRUITED_DECOYS.out.stats
     mqc       = ch_mqc

@@ -13,6 +13,7 @@ process COMPARE_BENCHMARK_RUNS {
     path family_metrics        , stageAs: 'family_metrics/family_metrics_??.tsv'
     path split_merge_summaries , stageAs: 'split_merge/split_merge_summary_??.tsv'
     path db_coverage_files     , stageAs: 'db_coverage/sequence_coverage_??.txt'
+    path runtime_files         , stageAs: 'runtime/runtime_??.tsv'
     path benchmark_ids
     path post_common
 
@@ -37,6 +38,7 @@ process COMPARE_BENCHMARK_RUNS {
         --family_metrics family_metrics/*.tsv \\
         --split_merge_summaries split_merge/*.tsv \\
         --db_coverage_files db_coverage/*.txt \\
+        --runtime_files runtime/*.tsv \\
         --output_csv benchmark_comparison.csv \\
         --mqc_csv benchmark_comparison_mqc.csv \\
         --f1_jaccard_plot f1_jaccard_distribution_mqc.png \\

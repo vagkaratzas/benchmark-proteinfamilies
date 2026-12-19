@@ -27,6 +27,10 @@
         "input_fasta": {
             "type": "string",
             "description": "Optional uncompressed FASTA the tool consumed, for example proteinfamilies qc/<id>/<id>.faa. Its records and the MSA members are checked against the universe, and input loss is reported."
+        },
+        "trace": {
+            "type": "string",
+            "description": "Optional Nextflow trace file of the tool run, written with conf/arms/trace.config (task_id,name,status,submit,complete,realtime,%cpu), for CPU hours and wall time."
         }
     },
     "required": ["sample", "tool", "msa_dir"],

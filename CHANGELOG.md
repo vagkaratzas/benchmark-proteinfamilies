@@ -85,6 +85,13 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   member is not in it.
 - `input_loss` column in `sequence_coverage.txt`: curated sequences per `db_layer` absent from
   `input_fasta`; empty without one.
+- Optional POST samplesheet column `trace`, the Nextflow trace file of the tool run, and
+  `conf/arms/trace.config` to write it (`submit` and `complete` as epoch milliseconds). `runtime.tsv`
+  per sample (`post/<sample>/runtime/`) and the columns `cpu_hours`, `wall_hours`, `n_completed`,
+  `n_failed`, `n_cached`, `n_incomplete` and `n_other` in `benchmark_comparison.csv`: CPU hours are
+  the sum of `realtime` x `%cpu` over completed tasks, wall time runs from the earliest `submit` to
+  the latest `complete` of the tasks that were not cached. Empty cells, not zero, for a run without
+  a trace; every run keeps its comparison row.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
