@@ -160,6 +160,20 @@ class PrepareRunTest(unittest.TestCase):
             with self.subTest(label):
                 self.assert_rejected(self.prepare(msas)[0], "No MSA records")
 
+    def test_plain_fas_is_scored_and_other_files_are_named(self):
+        record = SEQUENCE.decode()
+        sources = {
+            "directory": self.directory(a__faa=record, b__fas=record, c__txt=record),
+            "archive": self.archive(entry("a.faa"), entry("b.fas"), entry("c.txt")),
+        }
+        for label, msas in sources.items():
+            with self.subTest(label):
+                result, flat = self.prepare(msas)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue((flat / "b.fas").exists())
+                self.assertIn("1 entries of msa_dir are not scored", result.stderr)
+                self.assertIn(": c.txt", result.stderr)
+
     def assert_same_gate(self, msas, args, message=None):
         prepared, _msas = self.prepare(msas, *args)
         scored = self.score(msas, *args)

@@ -74,7 +74,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   `max_ambiguous_fraction` and `min_universe_coverage` gates before any scoring, so a rejected row
   publishes no score files (the other modules used to publish theirs). A row with no MSA records, or
   with two files for one family (`family_1.faa` and `family_1.sto`), now fails; the first used to
-  score as 0 % unmapped. On `-resume` it reruns when a file inside `msa_dir` changed.
+  score as 0 % unmapped. Files whose extension is not a known alignment one are named in a warning in
+  the task's log. On `-resume` it reruns when a file inside `msa_dir` changed.
 - `VERIFY_UNIVERSE`, run once before any scoring, also on `-resume`: the registry must list the ids and sequences of
   `combined_decoy.faa`, and a `# registry_version=2` registry must hold only opaque ids and match
   `pre_sampled_metadata` and `pre_sampled_fasta_dir` through its `# references_sha256`. A registry

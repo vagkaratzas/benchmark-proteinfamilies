@@ -29,6 +29,7 @@ KNOWN_ALIGNMENT_EXTENSIONS = (
     ".clipkit",
     ".fasta",
     ".faa",
+    ".fas",
     ".afa",
     ".aln",
     ".sto",

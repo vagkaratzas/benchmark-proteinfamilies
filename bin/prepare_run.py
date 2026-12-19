@@ -7,6 +7,7 @@ are the scorer's own (`post_common.py`), so both give the same answer.
 
 import argparse
 import shutil
+import sys
 import tarfile
 from pathlib import Path
 
@@ -131,6 +132,14 @@ def main():
     write_flat(Path(args.msas), output_dir)
     files = discover_alignment_files(output_dir)
     check_family_keys(files)
+    source = Path(args.msas) if Path(args.msas).is_dir() else output_dir
+    skipped = {path.name for path in source.iterdir()} - {path.name for path in files}
+    if skipped:
+        print(
+            f"Warning: {len(skipped)} entries of msa_dir are not scored, their extension is not "
+            f"one of {', '.join(KNOWN_ALIGNMENT_EXTENSIONS)}: {examples(skipped)}",
+            file=sys.stderr,
+        )
 
     registry = load_registry(args.id_registry, args.pre_universe_fasta)
     input_ids = (
