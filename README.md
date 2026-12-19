@@ -90,12 +90,37 @@ pre/families/sampled/updated_sampled_metadata.csv
 pre/databases/                                     <- whatever was downloaded, for reuse
 ```
 
-## nf-core/proteinfamilies
+## nf-core/proteinfamilies 3.0.0
 
-The generated output file named `combined_decoy.faa` must be given as input to `nf-core/proteinfamilies` by placing its path in the `samplesheet.csv` input file. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; POST needs all three.
+Give `pre/combined_decoy.faa` to proteinfamilies 3.0.0 as the `fasta` of its samplesheet (`id,fasta`),
+once per arm. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; POST needs all three.
+The three arms run the same universe with proteinfamilies' defaults, except for:
 
-An example run command looks like this:
-`nextflow run proteinfamilies -c slurm.config -profile singularity,slurm --input samplesheet.csv --outdir /path/to/proteinfamilies/use-case/output_1 --clustering_tool cluster --cluster_size_threshold 3 --cluster_seq_identity 0.5 --hmmsearch_family_length_threshold 1 --remove_sequence_redundancy false --save_non_redundant_fams_fasta true -with-tower -resume`
+```bash
+COMMON="--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal -c conf/arms/trace.config"
+
+# 1. standard_lv1: 3.0.0 as shipped (--linclust-version 1)
+nextflow run nf-core/proteinfamilies -r 3.0.0 -profile singularity --input standard_lv1.csv --outdir standard_lv1 $COMMON
+
+# 2. standard_linclust2: the MMseqs2 default (Linclust2); the config drops --linclust-version 1
+nextflow run nf-core/proteinfamilies -r 3.0.0 -profile singularity --input standard_linclust2.csv --outdir standard_linclust2 $COMMON -c conf/arms/linclust2.config
+
+# 3. iterative: mgnifam
+nextflow run nf-core/proteinfamilies -r 3.0.0 -profile singularity --input iterative.csv --outdir iterative --family_generation_algorithm iterative $COMMON
+```
+
+`conf/arms/linclust2.config` holds the six `ext.args` selectors of proteinfamilies 3.0.0 without
+`--linclust-version 1`; check it against that pipeline's `conf/modules.config` on every release.
+Run the commands from a clone of this repository, or give the config files by full path.
+
+The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamilies samplesheet row:
+
+| column           | value                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `msa_dir`        | `<outdir>/families/<id>/<id>_full_msas.tar.gz`                                                                                                                            |
+| `input_fasta`    | `<outdir>/qc/<id>/<id>.faa`                                                                                                                                               |
+| `trace`          | the trace file `conf/arms/trace.config` writes, `<outdir>/pipeline_info/execution_trace_<timestamp>.txt`                                                                  |
+| `clustering_tsv` | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
 
 ## post-proteinfamilies
 
@@ -105,8 +130,8 @@ POST is samplesheet-driven:
 
 ```
 sample,tool,msa_dir,clustering_tsv,input_fasta,trace
-run_1,proteinfamilies,/path/to/full_msa/filtered/hhsuite_reformat/use_case,/path/to/mmseqs/use_case.tsv,/path/to/qc/use_case/use_case.faa,/path/to/trace.txt
-run_2,mgnifams,/path/to/full_msa,,,
+standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt
+other_tool,mgnifams,/path/to/full_msa,,,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
@@ -141,9 +166,9 @@ A configuration file must provide the PRE outputs used to build the tool input:
 workflow_mode          = 'post'
 post_samplesheet       = '/path/to/post_samplesheet.csv'
 pre_id_registry        = '/path/to/pre/id_registry.tsv'
-pre_universe_fasta     = '/path/to/pre/families/sampled/combined_decoy.faa'
-pre_universe_sha256    = '/path/to/pre/families/sampled/universe.sha256'
-pre_sampled_metadata   = '/path/to/pre/families/sampled/sampled_metadata.csv'
+pre_universe_fasta     = '/path/to/pre/combined_decoy.faa'
+pre_universe_sha256    = '/path/to/pre/universe.sha256'
+pre_sampled_metadata   = '/path/to/pre/families/sampled/updated_sampled_metadata.csv'
 pre_sampled_fasta_dir  = '/path/to/pre/families/sampled/sampled_fasta'
 association_threshold  = 0.1
 min_intersection_size  = 3
