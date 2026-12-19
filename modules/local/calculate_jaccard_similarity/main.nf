@@ -8,7 +8,7 @@ process CALCULATE_JACCARD_SIMILARITY {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    tuple val(meta), path(aln_folder), path(clustering_tsv)
+    tuple val(meta), path(aln_folder), path(clustering_tsv, stageAs: 'clustering.tsv')
     path original_folder
     path metadata
     path id_registry

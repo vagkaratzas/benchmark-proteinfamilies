@@ -4,14 +4,32 @@ nextflow_workflow {
     script "workflows/post.nf"
     workflow "POST"
 
+    // "<sha256>  <path>" per published table; the plots are left out.
+    def publishedTables = { outdir ->
+        def root = new File("${outdir}/post").toPath()
+        def lines = []
+        root.toFile().eachFileRecurse(groovy.io.FileType.FILES) { table ->
+            if (!table.name.endsWith('.png')) {
+                def sha = java.security.MessageDigest.getInstance('SHA-256').digest(table.bytes).encodeHex().toString()
+                lines << "${sha}  ${root.relativize(table.toPath())}".toString()
+            }
+        }
+        lines.sort { line -> line.substring(66) }
+    }
+
     test("test - stub - succeeds") {
 
-        options "-stub --outdir /tmp/nf-test-post"
+        options "-stub"
 
         when {
+            params {
+                outdir = "$outputDir"
+            }
             workflow {
                 """
-                input[0] = params.fixture_dir + "/universe/post_samplesheet.absolute.csv"
+                def sheet = file(params.outdir + "/samplesheet.csv")
+                sheet.text = file(params.fixture_dir + "/universe/post_samplesheet.csv").text.replace("assets/fixtures", params.fixture_dir)
+                input[0] = sheet.toString()
                 input[1] = params.fixture_dir + "/universe/id_registry.tsv"
                 input[2] = params.fixture_dir + "/universe/combined_decoy.faa"
                 input[3] = params.fixture_dir + "/universe/universe.sha256"
@@ -22,8 +40,8 @@ nextflow_workflow {
                 input[8] = 0.05
                 input[9] = 0.01
                 input[10] = 1
-                input[11] = ''
-                input[12] = ''
+                input[11] = null
+                input[12] = null
                 input[13] = true
                 """
             }
@@ -33,6 +51,171 @@ nextflow_workflow {
             assert workflow.success
         }
 
+    }
+
+    // Each case prepares `msas`, the row's msa_dir. All hold the same two families, so every one
+    // must publish the tables of the committed checksum list, byte for byte.
+    [
+        'directory': 'def msas = fixtures + "/tool_clean"',
+        'archive': 'def msas = fixtures + "/archives/tool_clean.tar.gz"',
+        'archive with one top directory': 'def msas = fixtures + "/archives/tool_clean_wrapped.tgz"',
+        'directory name with a leading dash, a space, a quote and a semicolon': '''
+                    def msas = params.outdir + "/-tool's clean; x"
+                    file(fixtures + "/tool_clean").copyTo(msas)
+        '''
+    ].each { label, prepare ->
+        test("tool_clean - ${label} - expected tables") {
+
+            when {
+                params {
+                    outdir = "$outputDir"
+                }
+                workflow {
+                    """
+                    def fixtures = params.fixture_dir + "/universe"
+                    ${prepare}
+                    def sheet = file(params.outdir + "/samplesheet.csv")
+                    sheet.text = "sample,tool,msa_dir,clustering_tsv\\nclean,tool_clean," + msas + ",\\n"
+                    input[0] = sheet.toString()
+                    input[1] = fixtures + "/id_registry.tsv"
+                    input[2] = fixtures + "/combined_decoy.faa"
+                    input[3] = fixtures + "/universe.sha256"
+                    input[4] = fixtures + "/sampled_metadata.csv"
+                    input[5] = fixtures + "/sampled_fasta"
+                    input[6] = 0.5
+                    input[7] = 0.1
+                    input[8] = 0.05
+                    input[9] = 0.01
+                    input[10] = 1
+                    input[11] = null
+                    input[12] = null
+                    input[13] = true
+                    """
+                }
+            }
+
+            then {
+                assertAll(
+                    { assert workflow.success },
+                    { assert publishedTables(params.outdir) == new File("${projectDir}/assets/fixtures/expected/post_tool_clean.sha256").readLines() },
+                    { assert !new File("${params.outdir}/prepare").exists() }
+                )
+            }
+
+        }
+    }
+
+    // Columns: the row, the files to write first, the message expected.
+    [
+        'msa_dir without records': [
+            'clean,tool_clean,OUT/msas,', ['msas/family_1.faa': ''], 'No MSA records in msa_dir'
+        ],
+        'msa_dir over max_unmapped_fraction': [
+            'clean,tool_clean,OUT/msas,', ['msas/family_1.faa': '>1814953751,MAAA,>nope,MAAA'], 'unmapped_fraction 0.500000 exceeds'
+        ],
+        'archive name with glob characters beside its match': [
+            'clean,tool_clean,OUT/arm[1].tar.gz,', ['arm[1].tar.gz': 'a', 'arm1.tar.gz': 'b'], 'the full path of msa_dir must not contain'
+        ],
+        'clustering_tsv with a dollar sign': [
+            'clean,tool_clean,FIXTURES/tool_clean,OUT/a$HOME.tsv', ['a$HOME.tsv': 'a'], 'the full path of clustering_tsv must not contain'
+        ],
+        'tool label with a quote': [
+            "clean,tool'clean,FIXTURES/tool_clean,", [:], 'POST samplesheet tool '
+        ],
+        'sample with a slash': [
+            'a/b,tool_clean,FIXTURES/tool_clean,', [:], 'POST samplesheet sample '
+        ],
+        'msa_dir is a plain file': [
+            'clean,tool_clean,FIXTURES/tool_clean/family_1.faa,', [:], 'msa_dir must be a directory or'
+        ],
+        'clustering_tsv is a directory': [
+            'clean,tool_clean,FIXTURES/tool_clean,FIXTURES/tool_split', [:], 'clustering_tsv must be a file'
+        ]
+    ].each { label, row ->
+        test("${label} - rejected - no score files") {
+
+            when {
+                params {
+                    outdir = "$outputDir"
+                }
+                workflow {
+                    """
+                    def fixtures = params.fixture_dir + "/universe"
+                    ${row[1].collect { name, text -> "file(params.outdir + '/${name}', glob: false).with { f -> f.parent.mkdirs(); f.text = '${text}'.replace(',', '\\n') }" }.join('\n')}
+                    def sheet = file(params.outdir + "/samplesheet.csv")
+                    sheet.text = "sample,tool,msa_dir,clustering_tsv\\n" + '''${row[0]}'''.replace("OUT", params.outdir).replace("FIXTURES", fixtures) + "\\n"
+                    input[0] = sheet.toString()
+                    input[1] = fixtures + "/id_registry.tsv"
+                    input[2] = fixtures + "/combined_decoy.faa"
+                    input[3] = fixtures + "/universe.sha256"
+                    input[4] = fixtures + "/sampled_metadata.csv"
+                    input[5] = fixtures + "/sampled_fasta"
+                    input[6] = 0.5
+                    input[7] = 0.1
+                    input[8] = 0.05
+                    input[9] = 0.01
+                    input[10] = 1
+                    input[11] = null
+                    input[12] = null
+                    input[13] = true
+                    """
+                }
+            }
+
+            then {
+                assertAll(
+                    { assert workflow.failed },
+                    { assert (workflow.stdout + workflow.stderr).join("\n").contains(row[2]) },
+                    { assert !new File("${params.outdir}/post").exists() }
+                )
+            }
+
+        }
+    }
+
+    // The second name is also the registry's: staged under its own name it would collide.
+    ['my clusters.tsv', 'id_registry.tsv'].each { name ->
+        test("tool_mangled_ambiguous - clustering_tsv named ${name} - investigated") {
+
+            when {
+                params {
+                    outdir = "$outputDir"
+                }
+                workflow {
+                    """
+                    def fixtures = params.fixture_dir + "/universe"
+                    def clustering = params.outdir + "/${name}"
+                    file(fixtures + "/tool_mangled_ambiguous/clustering.tsv").copyTo(clustering)
+                    def sheet = file(params.outdir + "/samplesheet.csv")
+                    sheet.text = "sample,tool,msa_dir,clustering_tsv\\nmangled,tool_mangled_ambiguous," + fixtures + "/tool_mangled_ambiguous," + clustering + "\\n"
+                    input[0] = sheet.toString()
+                    input[1] = fixtures + "/id_registry.tsv"
+                    input[2] = fixtures + "/combined_decoy.faa"
+                    input[3] = fixtures + "/universe.sha256"
+                    input[4] = fixtures + "/sampled_metadata.csv"
+                    input[5] = fixtures + "/sampled_fasta"
+                    input[6] = 0.5
+                    input[7] = 0.1
+                    input[8] = 0.05
+                    input[9] = 0.01
+                    input[10] = 1
+                    input[11] = null
+                    input[12] = null
+                    input[13] = true
+                    """
+                }
+            }
+
+            then {
+                def investigation = new File("${params.outdir}/post/mangled/investigation/metadata.tsv")
+                assertAll(
+                    { assert workflow.success },
+                    // cluster_count is column 9: not 0 only if the clustering file was read.
+                    { assert investigation.readLines().find { line -> line.contains("\tPF00001\t") }.split("\t")[8] == "1" }
+                )
+            }
+
+        }
     }
 
 }

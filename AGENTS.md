@@ -177,20 +177,22 @@ and `pipeline_completion`.
   emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then generates decoys via DIAMOND
   BLASTP against SwissProt and emits `combined_decoy.faa` + `universe.sha256`.
 - **`workflows/post.nf`** — samplesheet-driven, one `meta` map per row, per-`${meta.id}` publishDir.
+  `PREPARE_RUN` first turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
+  applies the ID gates; every scoring module reads that, so a rejected row publishes no score file.
   Jaccard, per-family P/R/F1, split/merge topology, decoy recruitment, coverage, scorecard,
   cross-run comparison, MultiQC.
 
 ### Layout
 
-- `modules/local/` — 27 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
+- `modules/local/` — 28 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
   `tag`, a `label` and a `stub:` block. `modules/nf-core/` — DIAMOND (`makedb`, `blastp`), MultiQC.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 23 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
+- `bin/` — 24 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 9 Python test files (22 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 12 Python test files (34 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -216,6 +218,11 @@ There is no `versions.yml` and no collector process.
 - **`conf/base.config` holds production resource tiers.** Never lower a tier to make a test schedule;
   cap the test with `resourceLimits` in the profile.
 - Never pass an empty `--outdir`: Nextflow publishes into a directory literally named `true`.
+- **Nextflow stages inputs with an unescaped `ln`**, so the shell expands `$ * ? [ ] { }` in a user's
+  path even after `file(..., glob: false)`: `arm[1].tar.gz` beside `arm1.tar.gz` silently staged
+  `arm1.tar.gz` (26.10.7). `validate_post_samplesheet` rejects such paths; `stageAs` does not help.
+- **Call `error` in the channel closure, not in a function it calls**: from a function the user sees
+  only `Unexpected error [InvocationTargetException]`.
 - **Never run `nextflow lint -format`.** The formatter deletes comments that sit inside a process
   `input:` / `output:` block — measured: 187 comment lines in, 163 out, `-harshil-alignment` or not.
   That is precisely where the modules explain their non-obvious emits (e.g. why the `DOWNLOAD_*`
@@ -263,7 +270,7 @@ sample,tool,msa_dir,clustering_tsv
 ```
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
-directory, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
+directory, or a `.tar.gz` / `.tgz` of it, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
 cross-checks MSA completeness, and `INVESTIGATE_MATCHED_ORIGINALS` is gated on it declaratively via
 `ext.when = { meta.has_clustering }` in `conf/modules.config` — not by an `if` in the workflow.
 
@@ -302,7 +309,7 @@ extracted.
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 82 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs and 2 real PRE runs.
+# 107 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.

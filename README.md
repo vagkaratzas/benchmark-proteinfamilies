@@ -109,10 +109,15 @@ run_2,mgnifams,/path/to/full_msa,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
-is not full family membership, and pointing at one measures something different. `clustering_tsv` is
+is not full family membership, and pointing at one measures something different. It can also be a
+`.tar.gz` / `.tgz` of that directory, with the files at the top level or under one top directory
+(proteinfamilies 3.0.0: `<id>_full_msas.tar.gz`). `clustering_tsv` is
 optional. When it is present, POST runs the clustering investigation, cross-checks cluster IDs, and
 uses that cross-check to detect exactly this seed-MSA misconfiguration; when absent, that process is
 skipped.
+
+`sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
+digit. The full paths of `msa_dir` and `clustering_tsv` must not contain any of `$ * ? [ ] { } \`.
 
 A configuration file must provide the PRE outputs used to build the tool input:
 

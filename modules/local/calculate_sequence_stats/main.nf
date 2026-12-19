@@ -8,7 +8,7 @@ process CALCULATE_SEQUENCE_STATS {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    tuple val(meta), path(alignments), path(clustering_tsv)
+    tuple val(meta), path(alignments), path(clustering_tsv, stageAs: 'clustering.tsv')
     path id_registry
     path pre_universe_fasta
     path pre_universe_sha256

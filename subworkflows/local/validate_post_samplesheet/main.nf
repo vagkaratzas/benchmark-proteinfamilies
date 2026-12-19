@@ -1,7 +1,14 @@
+// Nextflow stages inputs with an unescaped `ln`, so the shell would expand these in a path and could
+// stage another file: arm[1].tar.gz becomes arm1.tar.gz. `glob: false` alone does not prevent it.
+def shellWouldExpand(path) {
+    return '$*?[]{}\\'.toList().any { character -> path.toString().contains(character) }
+}
+
 //
 // Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv
 //
-// Emits one [ meta, msa_dir, clustering_tsv ] tuple per row. `clustering_tsv` is optional and
+// Emits one [ meta, msa_dir, clustering_tsv ] tuple per row. `msa_dir` is a directory of MSAs or a
+// .tar.gz / .tgz of them. `clustering_tsv` is optional and
 // arrives as `[]` when absent, which is how a Nextflow `path` input models "no file".
 //
 // Every check here fails the whole run rather than dropping the offending row. A silently skipped
@@ -48,13 +55,34 @@ workflow VALIDATE_POST_SAMPLESHEET {
                     error "POST samplesheet row ${sample} is missing required msa_dir"
                 }
 
+                // Both name publish folders and reach shell scripts.
+                [sample: sample, tool: tool].each { column, value ->
+                    if (!(value ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) {
+                        error "POST samplesheet ${column} '${value}' must start with a letter or digit and hold only letters, digits and _ . -"
+                    }
+                }
+
+                def msas = file(msa_dir, glob: false, checkIfExists: true)
+                def clustering = clustering_tsv ? file(clustering_tsv, glob: false, checkIfExists: true) : []
+                [msa_dir: msas, clustering_tsv: clustering].each { column, path ->
+                    if (path && shellWouldExpand(path)) {
+                        error "POST samplesheet row ${sample}: the full path of ${column} must not contain any of \$ * ? [ ] { } \\ : ${path}"
+                    }
+                }
+                if (!msas.isDirectory() && !(msas.isFile() && msas.name ==~ /.+\.(tar\.gz|tgz)/)) {
+                    error "POST samplesheet row ${sample}: msa_dir must be a directory or a .tar.gz / .tgz file: ${msa_dir}"
+                }
+                if (clustering && !clustering.isFile()) {
+                    error "POST samplesheet row ${sample}: clustering_tsv must be a file: ${clustering_tsv}"
+                }
+
                 tuple(
                     // `has_clustering` rides in the meta map so conf/modules.config can gate
                     // INVESTIGATE_MATCHED_ORIGINALS on it with `ext.when`, keeping the branch out
                     // of the workflow body.
                     [id: sample, tool: tool, has_clustering: clustering_tsv ? true : false],
-                    file(msa_dir, checkIfExists: true),
-                    clustering_tsv ? file(clustering_tsv, checkIfExists: true) : []
+                    msas,
+                    clustering
                 )
             }
         }

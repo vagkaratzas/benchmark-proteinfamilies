@@ -202,11 +202,28 @@
             "io": { "in": "post_samplesheet.csv", "out": "[ meta, msa_dir, clustering_tsv ] per row" },
             "points": [
                 "Columns: sample, tool, msa_dir, clustering_tsv.",
-                "msa_dir is required and must be the full-family MSA directory.",
+                "msa_dir is required and must be the full-family MSA directory, or a .tar.gz of it.",
                 "clustering_tsv is optional. When present, POST runs the clustering investigation and cross-checks cluster IDs; when absent, that process is simply skipped.",
                 "Several runs in one samplesheet is the normal case — that is what makes the final report a cross-run ranking rather than a single score."
             ],
             "params": ["post_samplesheet"]
+        },
+        {
+            "id": "post_prepare",
+            "lane": "post",
+            "label": "Prepare the run",
+            "proc": "PREPARE_RUN",
+            "blurb": "Turns each run's MSAs, a directory or a .tar.gz, into one flat folder and checks them before anything is scored.",
+            "io": {
+                "in": "msa_dir + id_registry.tsv + combined_decoy.faa + universe.sha256",
+                "out": "msas/, read by every scoring step"
+            },
+            "points": [
+                "Archives may hold regular files only, at the top level or under one top directory; links, absolute or .. paths and deeper nesting fail the run.",
+                "A run with no MSA records, or with two files for one family, fails.",
+                "The unmapped, ambiguous and coverage gates run here, so a rejected run publishes no score files."
+            ],
+            "params": ["max_unmapped_fraction", "max_ambiguous_fraction", "min_universe_coverage"]
         },
         {
             "id": "post_seqstats",

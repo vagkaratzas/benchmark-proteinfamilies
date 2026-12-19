@@ -34,6 +34,8 @@ KNOWN_ALIGNMENT_EXTENSIONS = (
     ".sto",
 )
 
+LOW_COVERAGE_WARNING_FRACTION = 0.1
+
 
 def open_text(path):
     path = Path(path)
@@ -243,3 +245,47 @@ def write_rejected(path, rows):
         )
         writer.writeheader()
         writer.writerows(rows)
+
+
+def id_fractions(n_raw, members, unmapped, ambiguous, registry):
+    universe_size = len(registry.rows)
+    return (
+        len(unmapped) / n_raw if n_raw else 0.0,
+        len(ambiguous) / n_raw if n_raw else 0.0,
+        len(members) / universe_size if universe_size else 0.0,
+    )
+
+
+def warn_and_gate(args, unmapped_fraction, ambiguous_fraction, universe_coverage):
+    # Fail the run rather than report. An unresolved ID does not raise on its own -- it just
+    # quietly shrinks a set and drags the score toward zero, which is indistinguishable from a tool
+    # that genuinely reconstructed nothing. These two gates are what turn that silence into an error.
+    if unmapped_fraction > args.max_unmapped_fraction:
+        raise SystemExit(
+            f"unmapped_fraction {unmapped_fraction:.6f} exceeds "
+            f"max_unmapped_fraction {args.max_unmapped_fraction:.6f}"
+        )
+    if ambiguous_fraction > args.max_ambiguous_fraction:
+        raise SystemExit(
+            f"ambiguous_fraction {ambiguous_fraction:.6f} exceeds "
+            f"max_ambiguous_fraction {args.max_ambiguous_fraction:.6f}"
+        )
+
+    if unmapped_fraction:
+        print(f"Warning: unmapped_fraction={unmapped_fraction:.6f}", file=sys.stderr)
+    if ambiguous_fraction:
+        print(f"Warning: ambiguous_fraction={ambiguous_fraction:.6f}", file=sys.stderr)
+    if universe_coverage < LOW_COVERAGE_WARNING_FRACTION:
+        print(
+            f"Warning: universe_coverage={universe_coverage:.6f} is low; "
+            "confirm msa_dir points at full-family MSAs, not seed MSAs",
+            file=sys.stderr,
+        )
+    if (
+        args.min_universe_coverage is not None
+        and universe_coverage < args.min_universe_coverage
+    ):
+        raise SystemExit(
+            f"universe_coverage {universe_coverage:.6f} is below "
+            f"min_universe_coverage {args.min_universe_coverage:.6f}"
+        )

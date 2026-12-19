@@ -1,3 +1,4 @@
+include { PREPARE_RUN                    } from '../../../modules/local/prepare_run/main'
 include { CALCULATE_SEQUENCE_STATS       } from '../../../modules/local/calculate_sequence_stats/main'
 include { CALCULATE_DB_SEQUENCE_COVERAGE } from '../../../modules/local/calculate_db_sequence_coverage/main'
 include { ANALYZE_RECRUITED_DECOYS       } from '../../../modules/local/analyze_recruited_decoys/main'
@@ -18,7 +19,7 @@ include { INVESTIGATE_MATCHED_ORIGINALS  } from '../../../modules/local/investig
 workflow SCORE_SAMPLES {
 
     take:
-    samples          // [ meta, msa_dir, clustering_tsv ] per samplesheet row
+    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv ] per samplesheet row
     registry         // PRE id_registry.tsv
     universe         // PRE combined_decoy.faa
     universe_sha256  // PRE universe.sha256
@@ -35,10 +36,28 @@ workflow SCORE_SAMPLES {
     scorecard_weights
 
     main:
+    // Every module below reads PREPARE_RUN's msas/, so a rejected run publishes no score file.
+    PREPARE_RUN(
+        samples.map { meta, msas, _clustering_tsv ->
+            msas.isDirectory() ? [ meta, msas, [] ] : [ meta, [], msas ]
+        },
+        registry,
+        universe,
+        universe_sha256,
+        benchmark_ids,
+        post_common,
+        max_unmapped_fraction,
+        max_ambiguous_fraction,
+        min_universe_coverage
+    )
+
+    ch_runs = PREPARE_RUN.out.msas
+        .join(samples.map { meta, _msas, clustering_tsv -> [ meta, clustering_tsv ] })
+
     // Split the tool's sequences into curated originals / decoys / unknowns. The original
     // counts feed the coverage denominator, so this runs before coverage.
     CALCULATE_SEQUENCE_STATS(
-        samples,
+        ch_runs,
         registry,
         universe,
         universe_sha256,
@@ -59,7 +78,7 @@ workflow SCORE_SAMPLES {
 
     // Decoys have no curated family, so anything a tool recruited from them is a false positive.
     ANALYZE_RECRUITED_DECOYS(
-        samples,
+        ch_runs,
         registry,
         universe,
         universe_sha256,
@@ -70,7 +89,7 @@ workflow SCORE_SAMPLES {
     // Jaccard is symmetric and one-to-one: it says how well families pair up, but it cannot
     // tell a tool that split one family into five from one that merged five into one.
     CALCULATE_JACCARD_SIMILARITY(
-        samples,
+        ch_runs,
         sampled_fasta,
         metadata,
         registry,
@@ -87,7 +106,7 @@ workflow SCORE_SAMPLES {
     // ...so P/R/F1 per matched pair and the split/merge topology are computed separately, and
     // both are needed before a run can be scored.
     CALCULATE_FAMILY_METRICS(
-        samples,
+        ch_runs,
         sampled_fasta,
         metadata,
         registry,
@@ -98,7 +117,7 @@ workflow SCORE_SAMPLES {
     )
 
     ANALYZE_SPLITS_MERGES(
-        samples,
+        ch_runs,
         sampled_fasta,
         metadata,
         registry,
@@ -112,7 +131,7 @@ workflow SCORE_SAMPLES {
 
     // The scorecard consumes the two above, so join them back onto the sample they came from
     // rather than relying on channel order.
-    ch_scorecard_inputs = samples
+    ch_scorecard_inputs = ch_runs
         .join(CALCULATE_FAMILY_METRICS.out.metrics)
         .join(ANALYZE_SPLITS_MERGES.out.summary)
 
@@ -131,7 +150,7 @@ workflow SCORE_SAMPLES {
     // Gated on the row supplying a clustering TSV, declaratively via `ext.when` in
     // conf/modules.config -- not by an `if` here.
     INVESTIGATE_MATCHED_ORIGINALS(
-        samples,
+        ch_runs,
         sampled_fasta,
         metadata,
         registry,

@@ -18,21 +18,19 @@ import csv
 import multiprocessing as mp
 import os
 import statistics
-import sys
 from pathlib import Path
 
 from benchmark_ids import load_registry, resolve
 from post_common import (
     discover_alignment_files,
     family_files_from_metadata,
+    id_fractions,
     resolve_records,
     strip_known_extension,
     verify_universe_checksum,
+    warn_and_gate,
     write_rejected,
 )
-
-
-LOW_COVERAGE_WARNING_FRACTION = 0.1
 
 
 def parse_args():
@@ -269,9 +267,9 @@ def write_qc(
     mean_fragments = statistics.mean(fragment_values) if fragment_values else 0
     median_fragments = statistics.median(fragment_values) if fragment_values else 0
     universe_size = len(registry.rows)
-    universe_coverage = len(members) / universe_size if universe_size else 0.0
-    unmapped_fraction = len(unmapped) / n_raw if n_raw else 0.0
-    ambiguous_fraction = len(ambiguous) / n_raw if n_raw else 0.0
+    unmapped_fraction, ambiguous_fraction, universe_coverage = id_fractions(
+        n_raw, members, unmapped, ambiguous, registry
+    )
 
     with Path(path).open("w", newline="") as handle:
         writer = csv.DictWriter(
@@ -315,41 +313,6 @@ def write_qc(
         )
 
     return unmapped_fraction, ambiguous_fraction, universe_coverage
-
-
-def warn_and_gate(args, unmapped_fraction, ambiguous_fraction, universe_coverage):
-    # Fail the run rather than report. An unresolved ID does not raise on its own -- it just
-    # quietly shrinks a set and drags the score toward zero, which is indistinguishable from a tool
-    # that genuinely reconstructed nothing. These two gates are what turn that silence into an error.
-    if unmapped_fraction > args.max_unmapped_fraction:
-        raise SystemExit(
-            f"unmapped_fraction {unmapped_fraction:.6f} exceeds "
-            f"max_unmapped_fraction {args.max_unmapped_fraction:.6f}"
-        )
-    if ambiguous_fraction > args.max_ambiguous_fraction:
-        raise SystemExit(
-            f"ambiguous_fraction {ambiguous_fraction:.6f} exceeds "
-            f"max_ambiguous_fraction {args.max_ambiguous_fraction:.6f}"
-        )
-
-    if unmapped_fraction:
-        print(f"Warning: unmapped_fraction={unmapped_fraction:.6f}", file=sys.stderr)
-    if ambiguous_fraction:
-        print(f"Warning: ambiguous_fraction={ambiguous_fraction:.6f}", file=sys.stderr)
-    if universe_coverage < LOW_COVERAGE_WARNING_FRACTION:
-        print(
-            f"Warning: universe_coverage={universe_coverage:.6f} is low; "
-            "confirm msa_dir points at full-family MSAs, not seed MSAs",
-            file=sys.stderr,
-        )
-    if (
-        args.min_universe_coverage is not None
-        and universe_coverage < args.min_universe_coverage
-    ):
-        raise SystemExit(
-            f"universe_coverage {universe_coverage:.6f} is below "
-            f"min_universe_coverage {args.min_universe_coverage:.6f}"
-        )
 
 
 def main():

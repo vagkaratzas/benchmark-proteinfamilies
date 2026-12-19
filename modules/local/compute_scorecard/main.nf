@@ -8,7 +8,7 @@ process COMPUTE_SCORECARD {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    tuple val(meta), path(msa_dir), path(clustering_tsv), path(family_metrics), path(split_merge_summary)
+    tuple val(meta), path(msa_dir), path(clustering_tsv, stageAs: 'clustering.tsv'), path(family_metrics), path(split_merge_summary)
     path sampled_fasta
     path metadata
     path id_registry

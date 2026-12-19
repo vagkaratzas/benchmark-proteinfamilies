@@ -67,12 +67,20 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   `--seed` to keep the cache.
 - `# references_sha256=<hex>` in the registry header: a digest of `updated_sampled_metadata.csv` and
   every file of `sampled_fasta/`, so the sampled references can be tied to their registry.
+- `msa_dir` in the POST samplesheet may be a `.tar.gz` / `.tgz` of the MSAs, as proteinfamilies 3.0.0
+  ships them (`<id>_full_msas.tar.gz`): regular files only, all at the top level or all under one top
+  directory. Links, devices, absolute or `..` paths and deeper nesting fail the run.
+- `PREPARE_RUN`, a first POST step per samplesheet row. It applies the `max_unmapped_fraction`,
+  `max_ambiguous_fraction` and `min_universe_coverage` gates before any scoring, so a rejected row
+  publishes no score files (the other modules used to publish theirs). A row with no MSA records, or
+  with two files for one family (`family_1.faa` and `family_1.sto`), now fails; the first used to
+  score as 0 % unmapped.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 62 nf-tests, 21 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 107 nf-tests, 34 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - Versions collected on the `versions` topic into `pipeline_info/software_versions.yml`.
 - `nextflow lint` as a `pre-commit` hook.
@@ -86,6 +94,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   every original FASTA in its inner loop.
 - Four `EXTRACT_*_METADATA` modules merged into one parameterised `EXTRACT_DB_METADATA`.
 - Workflows split into `DOWNLOAD_DBS`, `GENERATE_DECOYS`, `SCORE_SAMPLES`, `REPORT_BENCHMARK`.
+- POST samplesheet checks: `sample` and `tool` must match `^[A-Za-z0-9][A-Za-z0-9_.-]*$`, `msa_dir`
+  must be a directory or a `.tar.gz` / `.tgz`, and `clustering_tsv` a file.
 - Decoy headers cleaned like family headers, so the universe is uniformly pipe-free.
 - Universe ids are opaque (`bm0000001`, ...), in `combined_decoy.faa`, `combined_db.faa` and
   `sampled_fasta/`; the cleaned source header moves to the new registry column `source_id`.
@@ -95,6 +105,10 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- Samplesheet paths were read as glob patterns. They are now literal, and a full path holding any of
+  `$ * ? [ ] { } \` is rejected: Nextflow stages inputs unquoted, so `arm[1].tar.gz` beside
+  `arm1.tar.gz` would score `arm1.tar.gz`. A `clustering_tsv` named like a PRE output
+  (`id_registry.tsv`) no longer collides with it.
 - Download links reached the shell unquoted, so a `?a=1&b=2` link was cut at the `&`, and `curl` could
   follow a redirect to plain HTTP or FTP. The `DOWNLOAD_*` scripts now single-quote every link and
   pass `--proto '=https,file' --proto-redir '=https'`; a PRE run stops before any task if a
