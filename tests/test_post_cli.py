@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check that `-resume` does not skip POST's checks after a file in an input directory changed.
+"""Run POST through the CLI: options that arrive as strings, and checks that `-resume` must not skip.
 
 Opt in with BENCHMARK_RUN_PIPELINE_TESTS=1, as tests/test_seed_replay.py.
 """
@@ -20,7 +20,7 @@ PROFILE = os.environ.get("BENCHMARK_TEST_PROFILE", "singularity")
     os.environ.get("BENCHMARK_RUN_PIPELINE_TESTS") and shutil.which("nextflow"),
     "set BENCHMARK_RUN_PIPELINE_TESTS=1 with nextflow on PATH",
 )
-class PostResumeTest(unittest.TestCase):
+class PostCliTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -52,6 +52,12 @@ class PostResumeTest(unittest.TestCase):
             text=True,
         )
         return result.returncode, result.stdout + result.stderr
+
+    def test_min_universe_coverage_is_accepted_and_applied(self):
+        code, output = self.post("--min_universe_coverage", "0.9")
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("universe_coverage 0.250000 is below", output)
+        self.assertFalse((self.run_dir / "out" / "post").exists())
 
     def test_unchanged_inputs_keep_the_scoring_cache(self):
         self.assertEqual(self.post()[0], 0)

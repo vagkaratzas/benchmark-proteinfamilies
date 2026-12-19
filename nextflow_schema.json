@@ -277,10 +277,12 @@
                     "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
                 },
                 "min_universe_coverage": {
-                    "type": ["number", "null"],
-                    "description": "Optional minimum generated universe coverage required by POST Jaccard calculation.",
+                    "type": ["number", "string", "null"],
+                    "description": "Optional minimum generated universe coverage, checked for every run before it is scored.",
                     "default": null,
-                    "minimum": 0
+                    "minimum": 0,
+                    "pattern": "^\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here."
                 },
                 "scorecard_weights": {
                     "type": ["object", "string", "null"],
