@@ -154,6 +154,7 @@ def sample_entries(df, tree_nodes, num_per_db, logfile, seed=None):
             ipr = picked_row["interpro_id"]
             samples_per_db[db].append(picked_row)
             selected.add(ipr)
+            excluded.add(ipr)
 
             node = tree_nodes.get(ipr)
             if node:
@@ -161,8 +162,7 @@ def sample_entries(df, tree_nodes, num_per_db, logfile, seed=None):
                 ancestors = node.get_ancestors()
                 siblings = node.get_siblings()
 
-                to_remove = descendants | ancestors | siblings | {ipr}
-                excluded |= to_remove
+                excluded |= descendants | ancestors | siblings
 
                 log_selection(
                     logfile,

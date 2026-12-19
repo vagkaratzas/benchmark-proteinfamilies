@@ -56,6 +56,34 @@ class DeterminismTest(unittest.TestCase):
         run_command(args)
         return output.read_bytes()
 
+    def test_no_entry_is_picked_twice(self):
+        # Entries outside the InterPro tree, half of them in two databases.
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            rows = ["interpro_id\tdb\tdbkey\tprotein_count"]
+            for idx in range(60):
+                rows.append(f"IPR{idx:06d}\tPFAM\tPF{idx:05d}\t10")
+                if idx % 2:
+                    rows.append(f"IPR{idx:06d}\tPANTHER\tPTHR{idx:05d}\t10")
+            (tmp / "interpro.tsv").write_text("\n".join(rows) + "\n")
+            (tmp / "tree.txt").write_text("IPR999999::Unrelated\n")
+            run_command(
+                [
+                    sys.executable,
+                    str(REPO / "bin" / "sample_interpro.py"),
+                    *("--interpro_file", str(tmp / "interpro.tsv")),
+                    *("--tree_file", str(tmp / "tree.txt")),
+                    *("--min_membership", "1", "--num_per_db", "15", "--seed", "1"),
+                    *("--logfile", str(tmp / "log"), "--output", str(tmp / "out.csv")),
+                ]
+            )
+            picked = [
+                line.split(",")[0]
+                for line in (tmp / "out.csv").read_text().splitlines()[1:]
+            ]
+            self.assertEqual(len(picked), 30)
+            self.assertEqual(len(set(picked)), 30)
+
     def write_decoy_pool(self, tmp):
         tmp.mkdir(parents=True, exist_ok=True)
         fasta = tmp / "swissprot.fasta"

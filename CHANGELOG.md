@@ -66,6 +66,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   A `-resume` of an unseeded PRE run draws a new seed and reruns from the sampling step; pass
   `--seed` to keep the cache. Every family pick takes the next number of the seeded stream; a seed
   used to repeat one draw, which picked one InterPro entry again and again.
+- PRE picks each InterPro entry at most once per run, for one database. Entries outside the InterPro
+  tree could be picked again, so a family could be sampled twice.
 - `# references_sha256=<hex>` in the registry header: a digest of `updated_sampled_metadata.csv` and
   every file of `sampled_fasta/`, so the sampled references can be tied to their registry.
 - `msa_dir` in the POST samplesheet may be a `.tar.gz` / `.tgz` of the MSAs, as proteinfamilies 3.0.0
