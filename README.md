@@ -154,8 +154,9 @@ milliseconds). POST reports CPU hours (the sum over `COMPLETED` tasks of `realti
 time (the latest `complete` minus the earliest `submit` of the tasks that were not `CACHED`), beside
 the counts of completed, failed, cached and incomplete tasks, in `post/<sample>/runtime/runtime.tsv`
 and as columns of `benchmark_comparison.csv`. A run without a trace has empty cells there, not zero;
-a trace whose dates are formatted instead of epoch milliseconds, or with a task that completes before
-its submit (the clock was set back), gives CPU hours but no wall time.
+a trace whose dates are formatted instead of epoch milliseconds, or with a task that has no
+completion time or completes before its submit (the clock was set back), gives CPU hours but no wall
+time.
 
 `sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
 digit. The full paths of `msa_dir`, `clustering_tsv`, `input_fasta` and `trace` must not contain any of

@@ -77,9 +77,11 @@ def summarise(rows):
             except ValueError:
                 wall_ok = False
                 continue
-            if value is not None:
-                values.append(value)
-                times.append(value)
+            if value is None:
+                wall_ok = False
+                continue
+            values.append(value)
+            times.append(value)
         # The host clock was set back while the task ran, so no span over it is right.
         if len(times) == 2 and times[1] < times[0]:
             wall_ok = False

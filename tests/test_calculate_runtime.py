@@ -114,6 +114,15 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual(row["wall_hours"], "")
         self.assertNotEqual(row["cpu_hours"], "")
 
+    def test_a_task_without_a_completion_time_leaves_wall_empty_but_keeps_cpu(self):
+        def aborted(rows):
+            row = next(r for r in rows if r["status"] == "FAILED")
+            row.update(status="ABORTED", complete="-")
+
+        _, row = self.run_script(self.edited(aborted))
+        self.assertEqual((row["wall_hours"], row["n_other"]), ("", "1"))
+        self.assertNotEqual(row["cpu_hours"], "")
+
     def test_formatted_timestamps_leave_wall_empty_but_keep_cpu(self):
         # A local-time rendering across a clock rollback (the last task "starts" before the first).
         def formatted(rows):

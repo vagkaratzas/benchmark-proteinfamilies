@@ -293,7 +293,8 @@ row per sample, empty cells without a trace; `compare_benchmark_runs.py` left-jo
 Wall time is the latest `complete` minus the earliest `submit` over tasks that are not `CACHED`
 (a cached row repeats the timestamps of the run that made it); the trace config writes both as
 epoch milliseconds (`submit:num`), so a time zone or daylight-saving change cannot skew it. They are
-host clock times: a task that completes before its submit (clock set back) leaves wall time empty.
+host clock times: a task that completes before its submit (clock set back), or one without a completion
+time, leaves wall time empty. A clock set back between two tasks cannot be seen.
 
 `hmm_dir` and `generated_fasta_dir` were deliberately removed: nothing consumed the former, and the
 latter was redundant with `msa_dir` and silently broken (it filtered on `.fasta.gz` while both
