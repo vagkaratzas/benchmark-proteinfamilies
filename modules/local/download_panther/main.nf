@@ -24,6 +24,8 @@ process DOWNLOAD_PANTHER {
     curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o panther.tgz '${params.panther_latest_link}'
     mkdir -p extract panther
     tar -xzf panther.tgz -C extract
+    # The move below flattens the archive: a second file of the same name would replace the first.
+    find extract -type f -name '*.fasta' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
     find extract -type f -name '*.fasta' -exec mv {} panther/ \\;
     rm -rf extract panther.tgz
     find panther -type f -name '*.fasta' -print -quit | grep -q .

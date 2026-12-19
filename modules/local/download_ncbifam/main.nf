@@ -21,6 +21,8 @@ process DOWNLOAD_NCBIFAM {
     curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o hmm_PGAP.SEED.tgz '${params.ncbifam_latest_link}'
     mkdir -p extract ncbifam
     tar -xzf hmm_PGAP.SEED.tgz -C extract
+    # The move below flattens the archive: a second file of the same name would replace the first.
+    find extract -type f -name '*.SEED' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
     find extract -type f -name '*.SEED' -exec mv {} ncbifam/ \\;
     rm -rf extract hmm_PGAP.SEED.tgz
     find ncbifam -type f -name '*.SEED' -print -quit | grep -q .

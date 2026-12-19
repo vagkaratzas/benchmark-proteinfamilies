@@ -21,6 +21,8 @@ process DOWNLOAD_HAMAP {
     curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o hamap_alignments.tar.gz '${params.hamap_latest_link}'
     mkdir -p extract hamap_alignments
     tar -xzf hamap_alignments.tar.gz -C extract
+    # The move below flattens the archive: a second file of the same name would replace the first.
+    find extract -type f -name '*.msa' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
     find extract -type f -name '*.msa' -exec mv {} hamap_alignments/ \\;
     rm -rf extract hamap_alignments.tar.gz
     find hamap_alignments -type f -name '*.msa' -print -quit | grep -q .
