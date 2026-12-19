@@ -122,8 +122,9 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - Decoy headers cleaned like family headers, so the universe is uniformly pipe-free.
 - Universe ids are opaque (`bm0000001`, ...), in `combined_decoy.faa`, `combined_db.faa` and
   `sampled_fasta/`; the cleaned source header moves to the new registry column `source_id`.
-  proteinfamilies 3.0.0 rewrites `/` to `_` in ids, and mgnifam then reads `_<start>_<end>` as a
-  slice, so a source id could come back naming another record. Families are numbered in sorted
+  Tools read a trailing `/<start>-<end>` as a slice and name hits in the coordinates of the parent
+  (proteinfamilies 3.0.0: `X/10-200` hit on 3-180 becomes `X/12-189`), and older ones rewrite `/` to
+  `_`, so a source id could come back naming another record. Families are numbered in sorted
   `(db_layer, family, source_id)` order, decoys after them in sorted `source_id` order.
 
 ### Fixed

@@ -5,8 +5,8 @@ Emits one FASTA per family, a combined FASTA, and -- the load-bearing output -- 
 which maps every `universe_id` (the exact header written into the universe) to its `source_id`,
 `parent_id`, `source_type`, `db_layer`, family, coordinates and sequence hash.
 
-`universe_id`s are opaque (`bm0000001`, ...): tools rewrite `/` and read `_<start>_<end>` as a slice,
-so a source id in the universe could come back looking like another record's. The cleaned source id
+`universe_id`s are opaque (`bm0000001`, ...): tools read a trailing `/<start>-<end>` as a slice, or
+rewrite it, so a source id in the universe could come back looking like another record's. The cleaned source id
 is kept in `source_id`.
 
 The registry is the single source of identity for the whole benchmark. POST never infers what a

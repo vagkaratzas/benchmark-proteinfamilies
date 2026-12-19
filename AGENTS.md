@@ -60,9 +60,10 @@ sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and e
 
 - `universe_id` — the exact header in `combined_decoy.faa` (what tools were fed). **This is the
   comparison key for every metric.** Opaque, `bm<7 digits>`: families numbered in sorted
-  `(db_layer, family, source_id)` order, then decoys in sorted `source_id` order. Tools rewrite `/`
-  to `_` and read `_<start>_<end>` as a slice, so a source id in the universe could come back
-  looking like another record's; an opaque id has no suffix to rewrite. Opaque ids repeat across PRE
+  `(db_layer, family, source_id)` order, then decoys in sorted `source_id` order. Tools read a
+  trailing `/<start>-<end>` as a slice and name hits in the parent's coordinates (proteinfamilies
+  3.0.0: `X/10-200` hit on 3-180 becomes `X/12-189`), and older ones rewrite `/` to `_`, so a source id
+  in the universe could come back looking like another record's; an opaque id has no suffix to read. Opaque ids repeat across PRE
   runs, so ids alone never show which universe a file belongs to: `VERIFY_UNIVERSE` compares the
   registry with the universe FASTA by `seq_sha1` and with the sampled references by digest, and the
   optional `input_fasta` column ties a tool run to the universe by sequence.
