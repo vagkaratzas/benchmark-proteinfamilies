@@ -130,6 +130,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- The POST MultiQC step failed on every run with `Missing output file(s) multiqc_data`: MultiQC names the
+  data folder after the report file, so the module now expects `multiqc_report_data`.
 - A source accession that looks like an opaque id (`bm0000001` on row `bm0000002`) made that id
   ambiguous in POST. A version 2 registry now resolves by exact universe id only.
 - `--post_samplesheet 'runs[1].csv'` beside `runs1.csv` scored `runs1.csv`. The name is now literal. A

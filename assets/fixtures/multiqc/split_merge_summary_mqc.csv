@@ -1,0 +1,2 @@
+sample,tool,universe_sha256,association_threshold,min_intersection_size,original_overlap_jaccard_threshold,n_splits,n_merges,n_one_to_one,n_vanished,n_spurious,n_cross_db_matches,n_merges_excl_overlapping_originals,n_high_overlap_original_pairs
+standard_linclust2,proteinfamilies,beff85f7b20637dccc4e06a5ac9394f52d5cb2216db9925084ca8a02b4776fbf,0.100000,3,0.500000,2,0,13,0,3,0,0,0
