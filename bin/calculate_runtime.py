@@ -67,6 +67,7 @@ def summarise(rows):
             counts["cached"] += 1
             continue
         # A cached row repeats the timestamps of the run that made it, so it is left out of the span.
+        times = []
         for column, values in (("submit", submits), ("complete", completes)):
             if column not in row:
                 wall_ok = False
@@ -78,6 +79,10 @@ def summarise(rows):
                 continue
             if value is not None:
                 values.append(value)
+                times.append(value)
+        # The host clock was set back while the task ran, so no span over it is right.
+        if len(times) == 2 and times[1] < times[0]:
+            wall_ok = False
         if status == "COMPLETED":
             realtime = parse_duration(row.get("realtime", "-"))
             cpu = parse_percent(row.get("%cpu", "-"))

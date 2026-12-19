@@ -105,6 +105,15 @@ class RuntimeTest(unittest.TestCase):
         }
         self.assertEqual(len(spans), 1)
 
+    def test_a_task_that_ends_before_its_submit_leaves_wall_empty_but_keeps_cpu(self):
+        def set_back(rows):
+            new = [r for r in rows if r["status"] == "COMPLETED"]
+            new[0]["complete"] = str(int(new[0]["submit"]) - 1)
+
+        _, row = self.run_script(self.edited(set_back))
+        self.assertEqual(row["wall_hours"], "")
+        self.assertNotEqual(row["cpu_hours"], "")
+
     def test_formatted_timestamps_leave_wall_empty_but_keep_cpu(self):
         # A local-time rendering across a clock rollback (the last task "starts" before the first).
         def formatted(rows):
