@@ -99,6 +99,11 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   the sum of `realtime` x `%cpu` over completed tasks, wall time runs from the earliest `submit` to
   the latest `complete` of the tasks that were not cached. Empty cells, not zero, for a run without
   a trace; every run keeps its comparison row.
+- Overlap between the generated families, in `split_merge_summary.tsv`, `benchmark_comparison.csv` and
+  the report: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and
+  `multi_family_fraction` (share of the recruited sequences in two or more families). The F1 scores
+  take the best family per original, so near-copies of a family cost a tool nothing there. Not part of
+  the composite.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /

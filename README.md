@@ -216,7 +216,7 @@ pipeline_info/                         software_versions.yml
 
 - `family_metrics.tsv`: one row for every generated/original pair with a non-empty `universe_id` intersection. `precision_denom=|G|`, `recall_denom=|O|`, `f1` is their harmonic mean, and `jaccard_denom=|G union O|`.
 - `sequence_coverage.txt`: curated sequences recovered per `db_layer`. `input_loss` counts those absent from `input_fasta`, lost before family generation (empty without `input_fasta`).
-- `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`.
+- `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`. Two columns measure how far the generated families repeat each other: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and `multi_family_fraction` (share of the recruited sequences, decoys included, that sit in two or more families). Both are also in `benchmark_comparison.csv`; neither enters the composite.
 - `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
   `EXPLORATORY` composite (rank 1 = highest, sorted descending), with every raw component published

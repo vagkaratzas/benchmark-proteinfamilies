@@ -84,6 +84,8 @@ def comparison_frame(scorecards, split_summaries, runtimes=()):
             "n_spurious",
             "n_cross_db_matches",
             "n_merges_excl_overlapping_originals",
+            "n_high_overlap_generated_pairs",
+            "multi_family_fraction",
         ]
         split_df = split_df[[column for column in keep if column in split_df]]
         merged = score_df.merge(split_df, on=["sample", "tool"], how="left")

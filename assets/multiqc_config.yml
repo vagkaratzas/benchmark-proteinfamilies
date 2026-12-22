@@ -13,7 +13,7 @@ custom_data:
         fn: "family_metrics_mqc.csv"
   split_merge_summary:
     section_name: Split/merge summary
-    description: Directional split/merge topology keyed on universe_id.
+    description: Directional split/merge topology and overlap between generated families, keyed on universe_id.
     file_format: csv
     plot_type: table
     pconfig:

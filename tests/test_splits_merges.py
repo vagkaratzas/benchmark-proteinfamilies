@@ -9,6 +9,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "assets" / "fixtures" / "universe"
 SCRIPT = ROOT / "bin" / "analyze_splits_merges.py"
+sys.path.insert(0, str(ROOT / "bin"))
+
+from analyze_splits_merges import generated_overlap  # noqa: E402
 
 
 def write_fasta(path, records):
@@ -97,6 +100,24 @@ class SplitMergeOrderIndependenceTest(unittest.TestCase):
                 (summaries[0]["n_splits"], summaries[0]["n_merges"]),
                 (summaries[1]["n_splits"], summaries[1]["n_merges"]),
             )
+
+
+class GeneratedOverlapTest(unittest.TestCase):
+    def overlap(self, *families):
+        return generated_overlap([{"members": set(family)} for family in families], 0.5)
+
+    def test_jaccard_is_over_the_union_and_includes_the_threshold(self):
+        self.assertEqual(self.overlap("ab", "a"), (1, 1 / 2))
+        # All of the small family is shared, but only a third of the union.
+        self.assertEqual(self.overlap("abc", "a"), (0, 1 / 3))
+
+    def test_three_copies_are_three_pairs_and_each_member_counts_once(self):
+        self.assertEqual(self.overlap("ab", "ab", "ab", "cd"), (3, 2 / 4))
+
+    def test_no_overlap_and_no_members(self):
+        self.assertEqual(self.overlap("ab", "cd"), (0, 0.0))
+        self.assertEqual(self.overlap(), (0, 0.0))
+        self.assertEqual(self.overlap("", ""), (0, 0.0))
 
 
 if __name__ == "__main__":
