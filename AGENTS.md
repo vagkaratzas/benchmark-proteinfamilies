@@ -203,7 +203,7 @@ and `pipeline_completion`.
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 15 Python test files (59 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 16 Python test files (71 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -314,6 +314,10 @@ into five from one that merges five into one. Therefore:
   `db_layer`**, because curated families overlap across databases — a Pfam/PANTHER pair is database
   redundancy, not a merge. An original-overlap baseline separates tool-caused merges from
   curation-caused ones.
+- **Overlap between generated families** (`n_high_overlap_generated_pairs`, `multi_family_fraction`),
+  over all of them, decoys included. F1 takes the best family per original, so near-copies cost
+  nothing there. Reported beside the composite, not in it: the composite's weights are not validated
+  yet.
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
 
