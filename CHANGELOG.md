@@ -3,7 +3,7 @@
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## v2.0.0dev - unreleased
+## v2.0.0 - 2026-12-24
 
 POST rewritten, PRE reworked. Major because every v1.0.0 parameter was renamed or replaced, and POST
 now requires PRE artefacts v1.0.0 never produced.
@@ -109,7 +109,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 123 nf-tests, 49 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 132 nf-tests, 71 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - `conf/arms/linclust2.config`, for benchmarking proteinfamilies 3.0.1 with MMseqs2's default
   Linclust2: the six `ext.args` selectors of its `conf/modules.config` without
