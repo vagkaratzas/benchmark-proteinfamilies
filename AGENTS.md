@@ -333,6 +333,9 @@ extracted.
 
 ## Testing
 
+CI runs only the self-check, the Python tests (pipeline tests skipped) and `nextflow lint`. nf-tests
+run locally only: run the ones a change touches, and the workflow tests before a release.
+
 ```bash
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'

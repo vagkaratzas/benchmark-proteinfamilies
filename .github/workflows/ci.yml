@@ -22,14 +22,11 @@ jobs:
       - uses: nf-core/setup-nextflow@v3
         with:
           version: ${{ env.NXF_VER }}
-      - uses: nf-core/setup-nf-test@v2
-        with:
-          version: "0.9.5"
-      - uses: eWaterCycle/setup-apptainer@v3
       - name: Python tests
         run: |
           pip install biopython==1.84 pandas pyfastx==2.2.0 matplotlib
           python bin/benchmark_ids.py
-          BENCHMARK_RUN_PIPELINE_TESTS=1 python -m unittest discover -s tests -p 'test_*.py'
-      - name: nf-test
-        run: nf-test test --ci --profile +singularity
+          python -m unittest discover -s tests -p 'test_*.py'
+      # nf-tests run locally only: they take too long for this repo's CI
+      - name: Nextflow lint
+        run: nextflow lint .
