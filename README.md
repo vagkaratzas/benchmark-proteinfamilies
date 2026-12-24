@@ -4,6 +4,11 @@ Sample manually curated InterPro families (`pre` workflow) and measure how well 
 generation tool reconstructs them (`post` workflow). It answers: _which tool / parameter combinations
 match the quality of manual curation?_
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap_dark.svg">
+  <img alt="Metro map: PRE builds the benchmark universe, you run your own family tool on it, POST scores and compares the runs" src="docs/images/metromap_light.svg" width="900">
+</picture>
+
 Three steps:
 
 1. **PRE** (runs once) — samples curated InterPro families from NCBIFAM, PANTHER, HAMAP and PFAM,
