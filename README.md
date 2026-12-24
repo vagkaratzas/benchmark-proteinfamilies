@@ -4,6 +4,9 @@ Sample manually curated InterPro families (`pre` workflow) and measure how well 
 generation tool reconstructs them (`post` workflow). It answers: _which tool / parameter combinations
 match the quality of manual curation?_
 
+**[Interactive guide](https://vagkaratzas.github.io/benchmark-proteinfamilies/)**: why the universes are
+random, what POST measures, how to tune one tool in a loop and how to compare several.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap_dark.svg">
   <img alt="Metro map: PRE builds the benchmark universe, you run your own family tool on it, POST scores and compares the runs" src="docs/images/metromap_light.svg" width="900">

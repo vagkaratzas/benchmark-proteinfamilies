@@ -206,7 +206,7 @@ and `pipeline_completion`.
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 16 Python test files (71 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 22 Python test files (102 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -363,14 +363,14 @@ extracted.
 
 ## Testing
 
-CI runs only the self-check, the Python tests (pipeline tests skipped) and `nextflow lint`. nf-tests
+CI runs only the self-checks, the Python tests (pipeline tests skipped) and `nextflow lint`. nf-tests
 run locally only: run the ones a change touches, and the workflow tests before a release.
 
 ```bash
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 130 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
+# 119 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.
@@ -407,13 +407,21 @@ and `nextflow lint` in check-only mode. Run them all with `pre-commit run --all-
 
 ## Documentation site
 
-`docs/` is a static GitHub Pages site (Settings → Pages → deploy from `main`, folder `/docs`) with
-educational material only — it explains the PRE stations, the tool-agnostic middle step and the POST
-stations, and tracks no real run. `index.html` renders everything from `docs/data.json`, so content
-edits are JSON edits; the station order in `data.json` _is_ the diagram order, and no coordinate
-needs touching to add or move a station.
+`docs/` is a static site, <https://vagkaratzas.github.io/benchmark-proteinfamilies/>: no build step, no
+framework, no request to another site. It explains PRE, the tool step and POST with toy data drawn in
+the browser, and holds no result of a real run. GitHub Pages serves the branch `gh-pages`, a copy of
+`docs/`; once `main` holds this folder, point Pages at `main`, folder `/docs`, and delete that branch.
 
-`fetch()` is blocked on `file://`, so preview it over HTTP:
+- `index.html` holds the text. How decoys are chosen is described only in `<p id="decoy-text">`.
+- `metrics.js` repeats the definitions of `calculate_family_metrics.py`, `analyze_splits_merges.py` and
+  `compute_scorecard.py`. Change it together with them, then run `node docs/metrics.check.js`.
+- `toy.js` is the toy universe, the toy family builders and the search; `app.js` draws the figures. The
+  tree figure repeats the blocking rule of `sample_interpro.py`.
+- `images/metromap_{light,dark}.svg` are draw.io exports of `images/metromap.drawio`, also shown in the
+  README. Redraw them when a step is added or removed.
+
+Keep everything computed from toy data labelled as a toy, the composite labelled exploratory, and the
+statement that the pipeline runs neither the tools nor the search loop. Preview:
 
 ```bash
 python3 -m http.server -d docs 8080   # then open http://localhost:8080/

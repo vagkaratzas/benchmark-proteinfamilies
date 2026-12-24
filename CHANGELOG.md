@@ -122,10 +122,12 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   than `--num_decoys`. New parameter `--decoy_pool_factor` (default 3). The same `--seed` now gives
   other decoys; the sampled families stay the same. On one universe, a proteinfamilies run recruited 25
   of 10,000 decoys instead of 5,148. Composite scores do not compare with those of older universes.
+- An [interactive guide](https://vagkaratzas.github.io/benchmark-proteinfamilies/) (`docs/`) and a metro
+  map in the README.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 132 nf-tests, 71 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 119 nf-tests, 102 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - `conf/arms/linclust2.config`, for benchmarking proteinfamilies 3.0.1 with MMseqs2's default
   Linclust2: the six `ext.args` selectors of its `conf/modules.config` without
