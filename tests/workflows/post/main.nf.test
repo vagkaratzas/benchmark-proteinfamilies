@@ -183,6 +183,9 @@ nextflow_workflow {
         'tool label with a quote': [
             "clean,tool'clean,FIXTURES/tool_clean,", [:], 'POST samplesheet tool '
         ],
+        'sample named after a report folder': [
+            'comparison,tool_clean,FIXTURES/tool_clean,', [:], 'is the name of a report folder'
+        ],
         'sample with a slash': [
             'a/b,tool_clean,FIXTURES/tool_clean,', [:], 'POST samplesheet sample '
         ],
@@ -357,6 +360,8 @@ nextflow_workflow {
                 def investigation = new File("${params.outdir}/post/mangled/investigation/metadata.tsv")
                 assertAll(
                     { assert workflow.success },
+                    // The folder holds clustering.tsv too, which no score reads.
+                    { assert new File("${params.outdir}/../meta/nextflow.log").text.contains("mangled: 1 entries of msa_dir are not scored") },
                     // cluster_count is column 9: not 0 only if the clustering file was read.
                     { assert investigation.readLines().find { line -> line.contains("\tPF00001\t") }.split("\t")[8] == "1" }
                 )

@@ -22,10 +22,7 @@ from benchmark_ids import fasta_records, resolve, sha1_of, table_rows
 # the reference tools emit; anything outside it is not treated as an alignment. An earlier version
 # filtered on `.fasta.gz` alone, which matched nothing from either reference tool (they write
 # `.faa` / `.fas.gz`) and silently tagged every curated family "vanished".
-KNOWN_ALIGNMENT_EXTENSIONS = (
-    ".fasta.gz",
-    ".fas.gz",
-    ".sto.gz",
+_PLAIN_EXTENSIONS = (
     ".clipkit",
     ".fasta",
     ".faa",
@@ -33,6 +30,10 @@ KNOWN_ALIGNMENT_EXTENSIONS = (
     ".afa",
     ".aln",
     ".sto",
+)
+KNOWN_ALIGNMENT_EXTENSIONS = (
+    *(f"{extension}.gz" for extension in _PLAIN_EXTENSIONS),
+    *_PLAIN_EXTENSIONS,
 )
 
 LOW_COVERAGE_WARNING_FRACTION = 0.1

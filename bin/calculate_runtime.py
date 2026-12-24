@@ -73,7 +73,7 @@ def summarise(rows):
                 wall_ok = False
                 continue
             try:
-                value = parse_epoch_ms(row[column])
+                value = parse_epoch_ms(row[column] or "-")
             except ValueError:
                 wall_ok = False
                 continue
@@ -86,8 +86,8 @@ def summarise(rows):
         if len(times) == 2 and times[1] < times[0]:
             wall_ok = False
         if status == "COMPLETED":
-            realtime = parse_duration(row.get("realtime", "-"))
-            cpu = parse_percent(row.get("%cpu", "-"))
+            realtime = parse_duration(row.get("realtime") or "-")
+            cpu = parse_percent(row.get("%cpu") or "-")
             if realtime is None or cpu is None:
                 counts["incomplete"] += 1
             else:

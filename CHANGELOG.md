@@ -166,6 +166,14 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - `--scorecard_weights` accepted negative and `NaN` weights, which gave a composite above 1 or none.
 - The download modules had no container, so under a container profile they ran with whatever `curl` and
   `python` the host had. They now pin one, and the folder of a `file://` link is mounted into it.
+- PRE files that change while POST runs (a PRE rerun into the same folder) mixed two universes in one
+  report; the run now fails.
+- PRE paths of POST were read as glob patterns. They are now literal, and a full path holding any of
+  `$ * ? [ ] { } \` is rejected, as in the samplesheet.
+- Gzipped alignments other than `.fasta.gz`, `.fas.gz` and `.sto.gz` were skipped with a warning.
+- A trace whose last row is cut short stopped the run; that task now counts as incomplete.
+- A sample named `comparison` or `multiqc` published its scores inside the report folder; both names
+  are now rejected.
 - The POST MultiQC step failed on every run with `Missing output file(s) multiqc_data`: MultiQC names the
   data folder after the report file, so the module now expects `multiqc_report_data`.
 - A source accession that looks like an opaque id (`bm0000001` on row `bm0000002`) made that id

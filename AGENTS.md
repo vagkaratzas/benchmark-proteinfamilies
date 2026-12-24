@@ -252,7 +252,7 @@ There is no `versions.yml` and no collector process.
   it against a bare `boolean` before the workflow's own coercion ever runs. Only the bare-flag form
   `--skip_pfam` survives a boolean-only schema.
 - **Alignment format is sniffed, never inferred from the extension.** Observed in the wild:
-  `.clipkit` (FASTA-formatted), `.aln`, `.fas`, `.fas.gz`, `.sto`, `.sto.gz`, `.faa`, `.fasta`, `.afa`.
+  `.clipkit` (FASTA-formatted), `.aln`, `.fas`, `.sto`, `.faa`, `.fasta`, `.afa`, each also as `.gz`.
   Detect Stockholm vs FASTA from the first non-blank line (`# STOCKHOLM` vs `>`); fall back to the
   extension only when sniffing is inconclusive. `.clipkit` says nothing about format.
 - **Match families to files by exact mapping from the metadata CSV, never by prefix** — `PF1`

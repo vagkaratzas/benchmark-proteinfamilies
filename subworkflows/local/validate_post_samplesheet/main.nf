@@ -68,6 +68,10 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 if (!tool) {
                     error "POST samplesheet row ${sample} is missing required tool"
                 }
+                // The report's own folders beside the per-run ones; some file systems ignore case.
+                if (sample.toLowerCase() in ['comparison', 'multiqc']) {
+                    error "POST samplesheet sample '${sample}' is the name of a report folder; choose another"
+                }
                 // msa_dir is the sole membership source -- there is nothing to fall back on, so a
                 // row without one cannot be scored at all.
                 if (!msa_dir) {

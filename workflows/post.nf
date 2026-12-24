@@ -1,7 +1,23 @@
 include { VALIDATE_POST_SAMPLESHEET } from '../subworkflows/local/validate_post_samplesheet/main'
+include { shellWouldExpand          } from '../subworkflows/local/validate_post_samplesheet/main'
 include { VERIFY_UNIVERSE           } from '../modules/local/verify_universe/main'
 include { SCORE_SAMPLES             } from '../subworkflows/local/score_samples/main'
 include { REPORT_BENCHMARK          } from '../subworkflows/local/report_benchmark/main'
+
+def preFile(path) {
+    def found = file(path, glob: false, checkIfExists: true)
+    if (shellWouldExpand(found)) {
+        error "The full path of a PRE file must not contain any of \$ * ? [ ] { } \\ : ${found}"
+    }
+    return found
+}
+
+// Path, size and time of every file, folders included.
+def fileStates(paths) {
+    def files = []
+    paths.each { path -> path.isDirectory() ? path.eachFileRecurse { inner -> files << inner } : files << path }
+    return files.collect { entry -> "${entry} ${entry.size()} ${entry.lastModified()}".toString() }.sort()
+}
 
 //
 // POST scores tool runs against the universe PRE built, and ranks them.
@@ -33,10 +49,13 @@ workflow POST {
 
     // The PRE outputs are read once and shared by every downstream module. They are value
     // channels so each one is re-emitted for every sample instead of being consumed by the first.
-    ch_universe      = channel.value(file(pre_universe_fasta, checkIfExists: true))
-    ch_universe_sha  = channel.value(file(pre_universe_sha256, checkIfExists: true))
-    ch_metadata      = channel.value(file(pre_sampled_metadata, checkIfExists: true))
-    ch_sampled_fasta = channel.value(file(pre_sampled_fasta_dir, checkIfExists: true))
+    def pre_files  = [pre_id_registry, pre_universe_fasta, pre_universe_sha256, pre_sampled_metadata, pre_sampled_fasta_dir].collect { path -> preFile(path) }
+    def pre_states = fileStates(pre_files)
+    def registry   = pre_files[0]
+    ch_universe      = channel.value(pre_files[1])
+    ch_universe_sha  = channel.value(pre_files[2])
+    ch_metadata      = channel.value(pre_files[3])
+    ch_sampled_fasta = channel.value(pre_files[4])
 
     // Nextflow puts bin/ on PATH, not PYTHONPATH, so the two shared libraries are staged as
     // ordinary path inputs and re-exported onto PYTHONPATH inside each module's script block.
@@ -44,7 +63,7 @@ workflow POST {
     ch_post_common   = channel.value(file("${projectDir}/bin/post_common.py", checkIfExists: true))
 
     VERIFY_UNIVERSE(
-        file(pre_id_registry, checkIfExists: true),
+        registry,
         ch_universe,
         ch_universe_sha,
         ch_metadata,
@@ -59,7 +78,7 @@ workflow POST {
         if (note.trim()) {
             log.warn note.trim()
         }
-        file(pre_id_registry)
+        registry
     }
 
     ch_multiqc_config  = channel.value(file("${projectDir}/assets/multiqc_config.yml", checkIfExists: true))
@@ -111,6 +130,14 @@ workflow POST {
         ch_comparison_meta,
         skip_multiqc
     )
+
+    // Tasks read the PRE files in place, after VERIFY_UNIVERSE: a PRE rerun into that folder meanwhile
+    // would mix two universes in one report.
+    REPORT_BENCHMARK.out.comparison.subscribe { _comparison ->
+        if (fileStates(pre_files) != pre_states) {
+            error "The PRE files changed while POST was reading them: do not use these results, run POST again"
+        }
+    }
 
     emit:
     comparison = REPORT_BENCHMARK.out.comparison
