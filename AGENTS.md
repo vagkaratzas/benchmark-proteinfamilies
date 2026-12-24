@@ -151,8 +151,8 @@ nextflow run . -profile test_pre_download,conda --outdir /tmp/pre_dl    # PRE vi
 
 `test_pre` and `test_pre_download` produce a byte-identical universe; they differ only in whether the
 databases arrive from `conf/test_pre.config`'s fixture paths or are fetched by the `DOWNLOAD_*`
-modules from `file://` fixture archives in `assets/fixtures/downloads/`. Both need `-profile conda`
-(the `DOWNLOAD_*` modules ship no container — see the TODO in each).
+modules from `file://` fixture archives in `assets/fixtures/downloads/`. Both run with
+`conda` or a container profile; `conf/base.config` mounts the folder of each `file://` link.
 
 ### Reference databases
 
@@ -426,12 +426,10 @@ python3 -m http.server -d docs 8080   # then open http://localhost:8080/
    limited to https) on 2026-12-18 gave 200 for six links and 404 for HAMAP's
    `.../hamap/old/hamap_alignments.tar.gz`; the provider's FTP no longer holds an alignment archive,
    so `skip_hamap` defaults to `true` and HAMAP needs `--hamap_db`. PANTHER moved to 20.0.
-2. **The download modules ship without a SHA-pinned container.** They declare conda +
-   `environment.yml` (curl, plus python for Pfam), but no digest could be resolved or verified
-   offline, and an invented one fails at runtime rather than at review. Under `-profile
-docker/singularity` they run on the host. Use `-profile conda`, or supply the paths directly.
-3. **The end-to-end benchmark against curated InterPro families has not been run** — it needs the
-   real reference databases, which are not on this machine.
+2. **The download container has run with Singularity only** (2026-12-24, all six modules, same universe
+   as with conda). The Docker image is built from the same package list and has not been run.
+3. **The end-to-end benchmark has run on one set of families only** (seed 20261219, 150 families), with
+   the old decoys for all arms and with the new ones for `standard_lv1`.
 4. **The scorecard composite and `association_threshold = 0.1` are heuristics**, labelled
    EXPLORATORY until tuned on real runs with a threshold-sensitivity sweep. `min_intersection_size`
    blunts the worst of it but does not remove the arbitrariness.

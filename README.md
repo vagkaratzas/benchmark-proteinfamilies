@@ -272,8 +272,7 @@ NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB
 
 > **These remote URLs have not been fetched in a run.** The download modules are exercised end to end
 > against local fixture archives; on 2026-12-18 a header request to each link, with redirects limited
-> to https, answered 200, except HAMAP (404, no replacement). The download modules also
-> ship without a SHA-pinned container: use `-profile conda`, or supply the database paths yourself.
+> to https, answered 200, except HAMAP (404, no replacement).
 
 ## Example file formats
 

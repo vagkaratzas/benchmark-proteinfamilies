@@ -3,10 +3,9 @@ process DOWNLOAD_NCBIFAM {
     label 'process_download'
 
     conda "${moduleDir}/environment.yml"
-    // TODO: pin a SHA-digested container that provides curl + tar + gzip (+ python for pfam).
-    // Left unset deliberately: no digest could be resolved or verified offline, and shipping an
-    // unverified image would fail at runtime under -profile docker/singularity. Use -profile conda,
-    // or supply the database paths directly, until this is pinned.
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/b6/b6e4e94f370c4d114dab139af62d198ab9c4e17890c003a0ff1925debff3bdd0/data' :
+        'community.wave.seqera.io/library/coreutils_curl_findutils_gawk_pruned:9519e0e7fb12fe3a' }"
 
     output:
     path "ncbifam", emit: alignments

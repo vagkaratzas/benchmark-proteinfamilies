@@ -151,6 +151,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- The download modules had no container, so under a container profile they ran with whatever `curl` and
+  `python` the host had. They now pin one, and the folder of a `file://` link is mounted into it.
 - The POST MultiQC step failed on every run with `Missing output file(s) multiqc_data`: MultiQC names the
   data folder after the report file, so the module now expects `multiqc_report_data`.
 - A source accession that looks like an opaque id (`bm0000001` on row `bm0000002`) made that id
