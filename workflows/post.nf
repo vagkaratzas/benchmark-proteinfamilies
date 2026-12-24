@@ -80,8 +80,6 @@ workflow POST {
         ch_universe_sha,
         ch_metadata,
         ch_sampled_fasta,
-        ch_benchmark_ids,
-        ch_post_common,
         match_threshold,
         association_threshold,
         max_unmapped_fraction,

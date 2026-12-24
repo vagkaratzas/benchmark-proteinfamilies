@@ -1,13 +1,11 @@
 include { PRODUCE_DB_STACKED_BARPLOT   } from '../../../modules/local/produce_db_stacked_barplot/main'
-include { CALCULATE_DB_FAMILY_COVERAGE } from '../../../modules/local/calculate_db_family_coverage/main'
 include { GET_SIZE_DISTRIBUTIONS       } from '../../../modules/local/get_size_distributions/main'
 include { COMPARE_BENCHMARK_RUNS       } from '../../../modules/local/compare_benchmark_runs/main'
 include { MULTIQC                      } from '../../../modules/nf-core/multiqc/main'
 
 //
 // Turn per-sample scores into the report: what each run covered, then how the runs rank against
-// one another. The barplot / coverage / size-distribution modules are still per-sample (they all
-// read the Jaccard edgelist); COMPARE_BENCHMARK_RUNS is the only step that sees every run at once.
+// one another. The barplot and size-distribution modules write one folder per run, in one task for all.
 //
 workflow REPORT_BENCHMARK {
 
@@ -30,20 +28,16 @@ workflow REPORT_BENCHMARK {
     skip_multiqc
 
     main:
-    PRODUCE_DB_STACKED_BARPLOT( edgelist )
+    // Sorted, so that -resume sees the same task whatever order the runs finished in.
+    ch_edgelists = edgelist.toSortedList { a, b -> a[0].id <=> b[0].id }.filter { rows -> rows }
+    ch_metas     = ch_edgelists.map { rows -> rows.collect { row -> row[0] } }
+    ch_files     = ch_edgelists.map { rows -> rows.collect { row -> row[1] } }
 
-    CALCULATE_DB_FAMILY_COVERAGE(
-        edgelist,
-        sampled_fasta,
-        metadata,
-        universe,
-        universe_sha256,
-        benchmark_ids,
-        post_common
-    )
+    PRODUCE_DB_STACKED_BARPLOT( ch_metas, ch_files )
 
     GET_SIZE_DISTRIBUTIONS(
-        edgelist,
+        ch_metas,
+        ch_files,
         metadata,
         universe,
         universe_sha256,
@@ -83,6 +77,5 @@ workflow REPORT_BENCHMARK {
 
     emit:
     comparison     = COMPARE_BENCHMARK_RUNS.out.comparison
-    family_coverage = CALCULATE_DB_FAMILY_COVERAGE.out.coverage
     barplot        = PRODUCE_DB_STACKED_BARPLOT.out.barplot
 }

@@ -75,9 +75,11 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - `msa_dir` in the POST samplesheet may be a `.tar.gz` / `.tgz` of the MSAs, as proteinfamilies 3.0.0
   ships them (`<id>_full_msas.tar.gz`): regular files only, all at the top level or all under one top
   directory. Links, devices, absolute or `..` paths and deeper nesting fail the run.
-- `PREPARE_RUN`, a first POST step per samplesheet row. It applies the `max_unmapped_fraction`,
+- `SCORE_RUN`, one POST task per samplesheet row that computes every score of the run (it was 11
+  tasks). In a sweep of 20 runs on a universe of 30,281 sequences it takes 3.4 instead of 38.8 CPU
+  seconds per run, and 39 instead of 188 seconds in all. It first applies the `max_unmapped_fraction`,
   `max_ambiguous_fraction` and `min_universe_coverage` gates before any scoring, so a rejected row
-  publishes no score files (the other modules used to publish theirs). A row with no MSA records, with
+  publishes no score files. A row with no MSA records, with
   a record that has a header and no sequence (a truncated file), or with two files for one family
   (`family_1.faa` and `family_1.sto`), now fails; the first used to
   score as 0 % unmapped. Files whose extension is not a known alignment one are named in a warning in
@@ -104,6 +106,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   `multi_family_fraction` (share of the recruited sequences in two or more families). The F1 scores
   take the best family per original, so near-copies of a family cost a tool nothing there. Not part of
   the composite.
+- Warnings of a scoring task (low universe coverage, skipped files) also reach the pipeline log.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
 - Stricter decoys. A decoy used to be any SwissProt protein without a default DIAMOND hit to a sampled
@@ -151,6 +154,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- A gzipped `input_fasta` or `clustering_tsv` failed with a `UnicodeDecodeError`.
+- `--scorecard_weights` accepted negative and `NaN` weights, which gave a composite above 1 or none.
 - The download modules had no container, so under a container profile they ran with whatever `curl` and
   `python` the host had. They now pin one, and the folder of a `file://` link is mounted into it.
 - The POST MultiQC step failed on every run with `Missing output file(s) multiqc_data`: MultiQC names the

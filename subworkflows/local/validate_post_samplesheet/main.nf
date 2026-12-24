@@ -105,10 +105,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 }
 
                 tuple(
-                    // `has_clustering` rides in the meta map so conf/modules.config can gate
-                    // INVESTIGATE_MATCHED_ORIGINALS on it with `ext.when`, keeping the branch out
-                    // of the workflow body.
-                    [id: sample, tool: tool, has_clustering: clustering_tsv ? true : false],
+                    [id: sample, tool: tool],
                     msas,
                     clustering,
                     consumed,

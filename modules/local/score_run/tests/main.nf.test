@@ -1,0 +1,182 @@
+nextflow_process {
+
+    name "Test Process SCORE_RUN"
+    script "../main.nf"
+    process "SCORE_RUN"
+
+    test("universe_fixture - tool msa dir - scores") {
+
+        when {
+            process {
+                """
+                def fixtures = params.fixture_dir + "/universe"
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], '' ]
+                input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
+                input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
+                input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
+                input[4] = file(fixtures + "/combined_decoy.faa", checkIfExists: true)
+                input[5] = file(fixtures + "/universe.sha256", checkIfExists: true)
+                input[6] = files(params.repo_dir + "/bin/{analyze,benchmark,calculate,compute,investigate,post,prepare_run}*.py")
+                input[7] = 0.5
+                input[8] = 0.1
+                input[9] = 0.05
+                input[10] = 0.01
+                input[11] = 1
+                input[12] = ''
+                input[13] = ''
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.tables, process.out.versions_python, process.out.versions_biopython).match() }
+            )
+        }
+
+    }
+
+    test("universe_fixture - wrapped tool msa archive - the same scores") {
+
+        when {
+            process {
+                """
+                def fixtures = params.fixture_dir + "/universe"
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], [], file(fixtures + "/archives/tool_clean_wrapped.tgz", checkIfExists: true), [], [], [], '' ]
+                input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
+                input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
+                input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
+                input[4] = file(fixtures + "/combined_decoy.faa", checkIfExists: true)
+                input[5] = file(fixtures + "/universe.sha256", checkIfExists: true)
+                input[6] = files(params.repo_dir + "/bin/{analyze,benchmark,calculate,compute,investigate,post,prepare_run}*.py")
+                input[7] = 0.5
+                input[8] = 0.1
+                input[9] = 0.05
+                input[10] = 0.01
+                input[11] = 1
+                input[12] = ''
+                input[13] = ''
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.tables, process.out.versions_python, process.out.versions_biopython).match() }
+            )
+        }
+
+    }
+
+    test("universe_fixture - with clustering, input fasta and trace - scores and investigation") {
+
+        when {
+            process {
+                """
+                def fixtures = params.fixture_dir + "/universe"
+                input[0] = [
+                    [ id:'mangled', tool:'tool_mangled_ambiguous' ],
+                    file(fixtures + "/tool_mangled_ambiguous", checkIfExists: true),
+                    [],
+                    file(fixtures + "/tool_mangled_ambiguous/clustering.tsv", checkIfExists: true),
+                    file(fixtures + "/combined_decoy.faa", checkIfExists: true),
+                    file(params.fixture_dir + "/trace/trace_resumed.txt", checkIfExists: true),
+                    ''
+                ]
+                input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
+                input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
+                input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
+                input[4] = file(fixtures + "/combined_decoy.faa", checkIfExists: true)
+                input[5] = file(fixtures + "/universe.sha256", checkIfExists: true)
+                input[6] = files(params.repo_dir + "/bin/{analyze,benchmark,calculate,compute,investigate,post,prepare_run}*.py")
+                input[7] = 0.5
+                input[8] = 0.1
+                input[9] = 0.05
+                input[10] = 0.01
+                input[11] = 1
+                input[12] = ''
+                input[13] = ''
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.tables, process.out.versions_python, process.out.versions_biopython).match() }
+            )
+        }
+
+    }
+
+    test("universe_fixture - tool msa dir under min_universe_coverage - rejected") {
+
+        when {
+            process {
+                """
+                def fixtures = params.fixture_dir + "/universe"
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], '' ]
+                input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
+                input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
+                input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
+                input[4] = file(fixtures + "/combined_decoy.faa", checkIfExists: true)
+                input[5] = file(fixtures + "/universe.sha256", checkIfExists: true)
+                input[6] = files(params.repo_dir + "/bin/{analyze,benchmark,calculate,compute,investigate,post,prepare_run}*.py")
+                input[7] = 0.5
+                input[8] = 0.1
+                input[9] = 0.05
+                input[10] = 0.01
+                input[11] = 1
+                input[12] = 0.9
+                input[13] = ''
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.failed },
+                { assert process.stdout.join("\n").contains("universe_coverage 0.250000 is below") }
+            )
+        }
+
+    }
+
+    test("universe_fixture - tool msa dir - scores - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                def fixtures = params.fixture_dir + "/universe"
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], '' ]
+                input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
+                input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
+                input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
+                input[4] = file(fixtures + "/combined_decoy.faa", checkIfExists: true)
+                input[5] = file(fixtures + "/universe.sha256", checkIfExists: true)
+                input[6] = files(params.repo_dir + "/bin/{analyze,benchmark,calculate,compute,investigate,post,prepare_run}*.py")
+                input[7] = 0.5
+                input[8] = 0.1
+                input[9] = 0.05
+                input[10] = 0.01
+                input[11] = 1
+                input[12] = ''
+                input[13] = ''
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.tables, process.out.versions_python, process.out.versions_biopython).match() }
+            )
+        }
+
+    }
+
+}

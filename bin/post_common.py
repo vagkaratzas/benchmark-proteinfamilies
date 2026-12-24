@@ -4,18 +4,18 @@
 This is a library, not a CLI. Nextflow puts bin/ on PATH but not on PYTHONPATH, so the modules
 that use it stage this file as a `path` input and prepend $PWD to PYTHONPATH in their script block.
 
-Biopython is imported lazily inside `iter_alignment_records` rather than at module scope: several
-callers only need the checksum and metadata helpers, and their containers deliberately do not ship
-biopython. A module-scope import would break them on import alone.
+Biopython reads the Stockholm files only, and is imported there: most callers read `members.tsv` and
+`originals.tsv` instead of alignments, and their containers do not ship it.
 """
 
 import csv
+import functools
 import gzip
 import hashlib
 import sys
 from pathlib import Path
 
-from benchmark_ids import resolve, sha1_of
+from benchmark_ids import fasta_records, resolve, sha1_of, table_rows
 
 
 # POST is tool-agnostic, so it cannot assume an output extension. This list is the union of what
@@ -39,8 +39,10 @@ LOW_COVERAGE_WARNING_FRACTION = 0.1
 
 
 def open_text(path):
-    path = Path(path)
-    return gzip.open(path, "rt") if path.name.endswith(".gz") else path.open()
+    # By content: modules stage a user's file under a fixed name, which drops its .gz.
+    with Path(path).open("rb") as handle:
+        gzipped = handle.read(2) == b"\x1f\x8b"
+    return gzip.open(path, "rt") if gzipped else Path(path).open()
 
 
 def strip_known_extension(filename):
@@ -86,19 +88,17 @@ def sniff_alignment_format(path):
 
 
 def iter_alignment_records(path):
-    # Biopython is imported here, not at module scope, so that importing this library does not
-    # itself require biopython. Callers that only use the checksum/metadata helpers
-    # (CALCULATE_DB_FAMILY_COVERAGE, GET_SIZE_DISTRIBUTIONS) run in containers without it.
-    from Bio import AlignIO
-    from Bio import SeqIO
-
+    """Yield (id, aligned sequence) of every record, both as text."""
     fmt = sniff_alignment_format(path)
     with open_text(path) as handle:
         if fmt == "stockholm":
+            from Bio import AlignIO
+
             for alignment in AlignIO.parse(handle, "stockholm"):
-                yield from alignment
+                for record in alignment:
+                    yield record.id, str(record.seq)
         else:
-            yield from SeqIO.parse(handle, "fasta")
+            yield from fasta_records(handle)
 
 
 def sha256_file(path):
@@ -109,6 +109,7 @@ def sha256_file(path):
     return digest.hexdigest()
 
 
+@functools.lru_cache(maxsize=None)
 def verify_universe_checksum(universe_fasta, checksum_file):
     """Abort unless the universe FASTA is the one these results claim to be scored against.
 
@@ -129,14 +130,11 @@ def verify_universe_checksum(universe_fasta, checksum_file):
 
 def read_sequence_hashes(fasta):
     """{id: seq_sha1} of a FASTA; aborts on a repeated id."""
-    from Bio import SeqIO
-
     hashes = {}
-    with open_text(fasta) as handle:
-        for record in SeqIO.parse(handle, "fasta"):
-            if record.id in hashes:
-                raise SystemExit(f"Repeated id in {fasta}: {record.id}")
-            hashes[record.id] = sha1_of(str(record.seq))
+    for record_id, sequence in iter_alignment_records(fasta):
+        if record_id in hashes:
+            raise SystemExit(f"Repeated id in {fasta}: {record_id}")
+        hashes[record_id] = sha1_of(sequence)
     return hashes
 
 
@@ -210,50 +208,156 @@ def family_files_from_metadata(sampled_fasta_dir, metadata_file):
     return family_files
 
 
-def family_files_from_directory(sampled_fasta_dir):
-    family_files = []
-    for db, files in scan_family_files(sampled_fasta_dir).items():
-        for family, path in sorted(files.items()):
-            family_files.append((db, family, path, {}))
-    return family_files
+MEMBER_FIELDS = [
+    "file",
+    "raw_id",
+    "status",
+    "universe_id",
+    "source_type",
+    "candidates",
+]
+ORIGINAL_FIELDS = [
+    "db_layer",
+    "family",
+    "universe_id",
+    "parent_id",
+    "ungapped_len",
+    "in_input_fasta",
+]
+# The one row of an MSA file without records, which still counts as a (memberless) family.
+NO_RECORDS = "no_records"
 
 
-def resolve_records(path, registry, reason_prefix, fail_on_unresolved=False):
-    members = set()
-    raw_by_universe = {}
-    unmapped = []
-    ambiguous = []
-    n_raw = 0
+def write_members(path, files, registry):
+    """Resolve every MSA record once; return the rows written, one per record in file order."""
+    rows = []
+    for file in files:
+        n_before = len(rows)
+        bare = set()
+        for raw_id, sequence in iter_alignment_records(file):
+            # A truncated file ends in a bare header, which would count as a recovered member.
+            if not sequence:
+                bare.add(raw_id)
+            resolution = resolve(raw_id, registry, sequence)
+            uid = resolution.universe_id
+            rows.append(
+                {
+                    "file": file.name,
+                    "raw_id": raw_id,
+                    "status": resolution.status,
+                    "universe_id": uid or "",
+                    "source_type": registry.rows[uid]["source_type"] if uid else "",
+                    "candidates": ""
+                    if uid
+                    else ",".join(sorted(resolution.candidates)),
+                }
+            )
+        if bare:
+            raise SystemExit(
+                f"{file.name}: {len(bare)} records without a sequence: {examples(bare)}"
+            )
+        if len(rows) == n_before:
+            rows.append({"file": file.name, "status": NO_RECORDS})
+    _write_table(path, MEMBER_FIELDS, rows)
+    return [row for row in rows if row["status"] != NO_RECORDS]
 
-    for record in iter_alignment_records(path):
-        n_raw += 1
-        resolution = resolve(record.id, registry, str(record.seq))
-        if resolution.status == "resolved" and resolution.universe_id is not None:
-            members.add(resolution.universe_id)
-            raw_by_universe.setdefault(resolution.universe_id, set()).add(record.id)
-        else:
-            row = {
-                "raw_id": record.id,
-                "candidates": ",".join(sorted(resolution.candidates)),
-                "reason": f"{reason_prefix}:{resolution.status}",
+
+def write_originals(path, sampled_fasta_dir, metadata, registry, input_ids=None):
+    """One row per member of every curated family, in metadata order."""
+    rows = []
+    for db_layer, family, file, _row in family_files_from_metadata(
+        sampled_fasta_dir, metadata
+    ):
+        members = {}
+        for raw_id, sequence in iter_alignment_records(file):
+            resolution = resolve(raw_id, registry, sequence)
+            if resolution.universe_id is None:
+                raise SystemExit(
+                    f"Could not resolve {raw_id} of {file}: {resolution.status} "
+                    f"({examples(resolution.candidates)})"
+                )
+            members[resolution.universe_id] = registry.rows[resolution.universe_id]
+        for uid, row in members.items():
+            rows.append(
+                {
+                    "db_layer": db_layer,
+                    "family": family,
+                    "universe_id": uid,
+                    "parent_id": row.get("parent_id", ""),
+                    "ungapped_len": row.get("ungapped_len", ""),
+                    "in_input_fasta": ""
+                    if input_ids is None
+                    else int(uid in input_ids),
+                }
+            )
+        if not members:
+            rows.append({"db_layer": db_layer, "family": family})
+    _write_table(path, ORIGINAL_FIELDS, rows)
+
+
+def _write_table(path, fieldnames, rows):
+    with Path(path).open("w", newline="") as handle:
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow(fieldnames)
+        writer.writerows([row.get(name, "") for name in fieldnames] for row in rows)
+
+
+def _read_table(path):
+    with Path(path).open(newline="") as handle:
+        return table_rows(handle)
+
+
+# Cached for score_run.py, which runs every scoring script in one process.
+@functools.lru_cache(maxsize=None)
+def load_generated_families(members_tsv):
+    """One dict per MSA file, in file order: `family`, `file`, its `rows` and resolved `members`."""
+    families = {}
+    for row in _read_table(members_tsv):
+        family = families.get(row["file"])
+        if family is None:
+            family = families[row["file"]] = {
+                "family": strip_known_extension(row["file"]),
+                "file": row["file"],
+                "rows": [],
+                "members": set(),
             }
-            if resolution.status == "ambiguous":
-                ambiguous.append(row)
-            else:
-                unmapped.append(row)
+        if row["status"] != NO_RECORDS:
+            family["rows"].append(row)
+        if row["universe_id"]:
+            family["members"].add(row["universe_id"])
+    return list(families.values())
 
-    if fail_on_unresolved and (unmapped or ambiguous):
-        examples = unmapped[:3] + ambiguous[:3]
-        details = "; ".join(
-            f"{row['raw_id']} ({row['reason']}: {row['candidates']})"
-            for row in examples
+
+@functools.lru_cache(maxsize=None)
+def load_original_families(originals_tsv):
+    """One dict per curated family, in metadata order: `db_layer`, `family`, `rows`, `members`."""
+    families = {}
+    for row in _read_table(originals_tsv):
+        family = families.setdefault(
+            (row["db_layer"], row["family"]),
+            {
+                "db_layer": row["db_layer"],
+                "family": row["family"],
+                "rows": [],
+                "members": set(),
+            },
         )
-        raise ValueError(f"Could not resolve IDs in {path}: {details}")
+        if row["universe_id"]:
+            family["rows"].append(row)
+            family["members"].add(row["universe_id"])
+    return list(families.values())
 
-    fragments = {
-        universe_id: len(raw_ids) for universe_id, raw_ids in raw_by_universe.items()
-    }
-    return members, fragments, unmapped, ambiguous, n_raw
+
+def rejected_rows(rows, status):
+    return [
+        {
+            "raw_id": row["raw_id"],
+            "candidates": row["candidates"],
+            "reason": f"use_case:{strip_known_extension(row['file'])}:{status}",
+        }
+        for row in rows
+        if row["status"] == status
+    ]
 
 
 def write_rejected(path, rows):

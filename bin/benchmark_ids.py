@@ -25,13 +25,26 @@ comparing the observed *sequence* against the registry.
 """
 
 import csv
+import functools
 import hashlib
 import io
 import re
 import tempfile
 from dataclasses import dataclass, field
+from itertools import zip_longest
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple, Union
+from typing import (
+    Dict,
+    Iterable,
+    Iterator,
+    List,
+    Optional,
+    Sequence,
+    Set,
+    TextIO,
+    Tuple,
+    Union,
+)
 
 
 # The two coordinate suffixes seen in the wild: `/178-297` (Stockholm/curated convention) and
@@ -68,6 +81,13 @@ class Resolution:
     candidates: Set[str] = field(default_factory=set)
 
 
+def fasta_records(handle: TextIO) -> Iterator[Tuple[str, str]]:
+    """(id, sequence) of every record, as Biopython reads them, in a third of its time."""
+    for record in f"\n{handle.read()}".split("\n>")[1:]:
+        header, _, body = record.partition("\n")
+        yield (header.split(None, 1) or [""])[0], "".join(body.split())
+
+
 def ungap(seq: str) -> str:
     """Reduce an aligned sequence to its bare residues, for comparing across alignments.
 
@@ -94,8 +114,9 @@ def clean_id(seq_id: str) -> str:
 def _strip_once(seq_id: str) -> Set[str]:
     stripped = set()
     for pattern in COORD_PATTERNS:
-        if pattern.search(seq_id):
-            stripped.add(pattern.sub("", seq_id))
+        match = pattern.search(seq_id)
+        if match:
+            stripped.add(seq_id[: match.start()])
     return stripped
 
 
@@ -192,6 +213,13 @@ def _aliases_for_row(row: Dict[str, str]) -> Set[str]:
     return aliases
 
 
+def table_rows(handle: TextIO) -> List[Dict[str, str]]:
+    """The rows of a TSV with a header, as csv.DictReader gives them, in half its time."""
+    reader = csv.reader(handle, delimiter="\t")
+    header = next(reader, [])
+    return [dict(zip_longest(header, row)) for row in reader if row]
+
+
 def _read_registry_rows(registry_tsv: Union[str, Path]) -> List[Dict[str, str]]:
     lines = [
         line
@@ -200,7 +228,7 @@ def _read_registry_rows(registry_tsv: Union[str, Path]) -> List[Dict[str, str]]:
     ]
     if not lines:
         return []
-    return list(csv.DictReader(io.StringIO("\n".join(lines)), delimiter="\t"))
+    return table_rows(io.StringIO("\n".join(lines)))
 
 
 def read_registry_header(registry_tsv: Union[str, Path]) -> Dict[str, str]:
@@ -213,6 +241,8 @@ def read_registry_header(registry_tsv: Union[str, Path]) -> Dict[str, str]:
     return header
 
 
+# Cached for score_run.py, which runs every scoring script in one process.
+@functools.lru_cache(maxsize=None)
 def load_registry(
     registry_tsv: Union[str, Path], universe_fasta: Optional[Union[str, Path]] = None
 ) -> Registry:
@@ -239,12 +269,9 @@ def load_registry(
             _add_alias(registry, alias, universe_id)
 
     if universe_fasta is not None:
-        # Imported here rather than at module scope: only sequence-level disambiguation needs
-        # biopython, so modules that merely resolve IDs can run in a biopython-free container.
-        from Bio import SeqIO
-
-        for record in SeqIO.parse(str(universe_fasta), "fasta"):
-            registry.sequences[record.id] = ungap(str(record.seq))
+        with open(universe_fasta) as handle:
+            for record_id, sequence in fasta_records(handle):
+                registry.sequences[record_id] = ungap(sequence)
 
     return registry
 
@@ -302,8 +329,6 @@ def resolve(raw_id: str, registry: Registry, seq: Optional[str] = None) -> Resol
     Never guesses. A caller that wants a single answer must handle the other two statuses.
     """
     candidates = set()
-
-    candidates.update(_lookup_alias(raw_id, registry))
     for alias in coordinate_lattice(raw_id):
         candidates.update(_lookup_alias(alias, registry))
 

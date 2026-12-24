@@ -16,12 +16,9 @@ import argparse
 import csv
 from pathlib import Path
 
-from benchmark_ids import load_registry
 from post_common import (
-    discover_alignment_files,
-    family_files_from_metadata,
-    resolve_records,
-    strip_known_extension,
+    load_generated_families,
+    load_original_families,
     verify_universe_checksum,
 )
 
@@ -47,19 +44,12 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Calculate per-family metrics between generated MSAs and originals."
     )
-    input_group = parser.add_mutually_exclusive_group(required=True)
-    input_group.add_argument(
-        "--use_case_dir",
-        help="Folder containing generated MSA/alignment files.",
+    parser.add_argument(
+        "--members", required=True, help="members.tsv of prepare_run.py."
     )
-    input_group.add_argument(
-        "--use_case_files",
-        nargs="+",
-        help="Explicit generated MSA/alignment files, in the supplied order.",
+    parser.add_argument(
+        "--originals", required=True, help="originals.tsv of prepare_run.py."
     )
-    parser.add_argument("--original_base_dir", required=True)
-    parser.add_argument("--metadata", required=True)
-    parser.add_argument("--id_registry", required=True)
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
     parser.add_argument("--output_file", required=True)
@@ -69,65 +59,12 @@ def parse_args():
     return parser.parse_args()
 
 
-def generated_files(args):
-    if args.use_case_files:
-        return [Path(path) for path in args.use_case_files]
-    return discover_alignment_files(args.use_case_dir)
-
-
-def load_generated_families(files, registry):
-    families = []
-    for path in files:
-        members, _frags, unmapped, ambiguous, _n_raw = resolve_records(
-            path,
-            registry,
-            f"use_case:{strip_known_extension(path.name)}",
-        )
-        if unmapped or ambiguous:
-            print(
-                f"Warning: unresolved generated IDs in {path}: "
-                f"{len(unmapped)} unmapped, {len(ambiguous)} ambiguous"
-            )
-        families.append(
-            {
-                "family": strip_known_extension(path.name),
-                "members": members,
-                "path": path,
-            }
-        )
-    return families
-
-
-def load_original_families(original_base_dir, metadata, registry):
-    originals = []
-    for db_layer, family, path, _row in family_files_from_metadata(
-        original_base_dir, metadata
-    ):
-        members, _frags, unmapped, ambiguous, _n_raw = resolve_records(
-            path,
-            registry,
-            f"original:{db_layer}/{family}",
-            fail_on_unresolved=True,
-        )
-        if unmapped or ambiguous:
-            raise ValueError(f"Unresolved original IDs in {path}")
-        originals.append(
-            {
-                "db_layer": db_layer,
-                "family": family,
-                "members": members,
-                "path": path,
-            }
-        )
-    return originals
-
-
 def metric_row(sample, tool, universe_sha256, generated, original):
     generated_members = generated["members"]
     original_members = original["members"]
-    tp = len(generated_members & original_members)
-    if tp == 0:
+    if generated_members.isdisjoint(original_members):
         return None
+    tp = len(generated_members & original_members)
     fp = len(generated_members) - tp
     fn = len(original_members) - tp
     precision = tp / len(generated_members) if generated_members else 0.0
@@ -178,9 +115,8 @@ def main():
     universe_sha256 = verify_universe_checksum(
         args.pre_universe_fasta, args.pre_universe_sha256
     )
-    registry = load_registry(args.id_registry, args.pre_universe_fasta)
-    generated = load_generated_families(generated_files(args), registry)
-    originals = load_original_families(args.original_base_dir, args.metadata, registry)
+    generated = load_generated_families(args.members)
+    originals = load_original_families(args.originals)
 
     rows = []
     for generated_family in generated:

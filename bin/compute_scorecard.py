@@ -19,14 +19,12 @@ does not affect the composite or ranking.
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
-from benchmark_ids import load_registry
 from post_common import (
-    discover_alignment_files,
-    family_files_from_metadata,
-    resolve_records,
-    strip_known_extension,
+    load_generated_families,
+    load_original_families,
     verify_universe_checksum,
 )
 
@@ -71,19 +69,12 @@ def parse_args():
     parser = argparse.ArgumentParser(
         description="Compute an exploratory scorecard for one POST run."
     )
-    input_group = parser.add_mutually_exclusive_group(required=True)
-    input_group.add_argument(
-        "--use_case_dir",
-        help="Folder containing generated MSA/alignment files.",
+    parser.add_argument(
+        "--members", required=True, help="members.tsv of prepare_run.py."
     )
-    input_group.add_argument(
-        "--use_case_files",
-        nargs="+",
-        help="Explicit generated MSA/alignment files, in the supplied order.",
+    parser.add_argument(
+        "--originals", required=True, help="originals.tsv of prepare_run.py."
     )
-    parser.add_argument("--original_base_dir", required=True)
-    parser.add_argument("--metadata", required=True)
-    parser.add_argument("--id_registry", required=True)
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
     parser.add_argument("--family_metrics", required=True)
@@ -96,12 +87,6 @@ def parse_args():
     return parser.parse_args()
 
 
-def generated_files(args):
-    if args.use_case_files:
-        return [Path(path) for path in args.use_case_files]
-    return discover_alignment_files(args.use_case_dir)
-
-
 def read_table(path, delimiter="\t"):
     with Path(path).open(newline="") as handle:
         return list(
@@ -112,51 +97,10 @@ def read_table(path, delimiter="\t"):
         )
 
 
-def load_original_families(original_base_dir, metadata, registry):
-    originals = []
-    for db_layer, family, path, _row in family_files_from_metadata(
-        original_base_dir, metadata
-    ):
-        members, _frags, unmapped, ambiguous, _n_raw = resolve_records(
-            path,
-            registry,
-            f"original:{db_layer}/{family}",
-            fail_on_unresolved=True,
-        )
-        if unmapped or ambiguous:
-            raise ValueError(f"Unresolved original IDs in {path}")
-        originals.append(
-            {
-                "db_layer": db_layer,
-                "family": family,
-                "members": members,
-                "path": path,
-            }
-        )
-    return originals
-
-
-def load_generated_members(files, registry):
-    members = set()
-    for path in files:
-        resolved, _frags, unmapped, ambiguous, _n_raw = resolve_records(
-            path,
-            registry,
-            f"use_case:{strip_known_extension(path.name)}",
-        )
-        if unmapped or ambiguous:
-            print(
-                f"Warning: unresolved generated IDs in {path}: "
-                f"{len(unmapped)} unmapped, {len(ambiguous)} ambiguous"
-            )
-        members.update(resolved)
-    return members
-
-
-def parent_ids(universe_ids, registry):
+def parent_ids(universe_ids, parent_of):
     parents = set()
     for universe_id in universe_ids:
-        parent_id = registry.rows[universe_id].get("parent_id") or universe_id
+        parent_id = parent_of[universe_id] or universe_id
         if parent_id == "-":
             parent_id = universe_id
         parents.add(parent_id)
@@ -176,7 +120,7 @@ def parse_weights(raw_weights):
     except json.JSONDecodeError:
         parsed = None
 
-    if parsed is None:
+    if not isinstance(parsed, dict):
         parsed = {}
         text = text.strip("[]{}")
         for item in text.split(","):
@@ -195,6 +139,11 @@ def parse_weights(raw_weights):
         if component not in weights:
             raise ValueError(f"Unknown scorecard component weight: {component}")
         weights[component] = float(value)
+        # Also false for NaN. Either would take the composite out of 0 to 1 without an error.
+        if not 0 <= weights[component] < math.inf:
+            raise ValueError(
+                f"Scorecard weight of {component} must be 0 or more: {value}"
+            )
     if sum(weights.values()) <= 0:
         raise ValueError("scorecard_weights must sum to a positive value")
     return weights
@@ -224,17 +173,26 @@ def format_weights(weights):
     return ";".join(f"{component}={weights[component]:.6g}" for component in COMPONENTS)
 
 
-def scorecard_row(args, universe_sha256, registry):
+def scorecard_row(args, universe_sha256):
     metric_rows = read_table(args.family_metrics)
     split_rows = read_table(args.split_merge_summary)
     split_summary = split_rows[0] if split_rows else {}
-    originals = load_original_families(args.original_base_dir, args.metadata, registry)
-    generated_members = load_generated_members(generated_files(args), registry)
+    originals = load_original_families(args.originals)
+    source_types = {
+        row["universe_id"]: row["source_type"]
+        for family in load_generated_families(args.members)
+        for row in family["rows"]
+        if row["universe_id"]
+    }
+    generated_members = set(source_types)
 
     original_keys = {(row["db_layer"], row["family"]) for row in originals}
-    original_members = set()
-    for original in originals:
-        original_members.update(original["members"])
+    parent_of = {
+        row["universe_id"]: row["parent_id"]
+        for original in originals
+        for row in original["rows"]
+    }
+    original_members = set(parent_of)
 
     recovered_original_members = original_members & generated_members
     best_f1 = best_f1_by_original(metric_rows)
@@ -253,7 +211,7 @@ def scorecard_row(args, universe_sha256, registry):
     generated_decoys = {
         universe_id
         for universe_id in generated_members
-        if registry.rows[universe_id].get("source_type") == "decoy"
+        if source_types[universe_id] == "decoy"
     }
     decoy_recruitment_rate = (
         len(generated_decoys) / len(generated_members) if generated_members else 0.0
@@ -263,8 +221,8 @@ def scorecard_row(args, universe_sha256, registry):
     sm_rate, sm_events, sm_denominator = split_merge_rate(split_summary)
     no_split_merge = 1.0 - sm_rate
 
-    original_parents = parent_ids(original_members, registry)
-    recovered_parents = parent_ids(recovered_original_members, registry)
+    original_parents = parent_ids(original_members, parent_of)
+    recovered_parents = parent_ids(recovered_original_members, parent_of)
     parent_id_coverage_aux = (
         len(recovered_parents) / len(original_parents) if original_parents else 0.0
     )
@@ -347,8 +305,7 @@ def main():
     universe_sha256 = verify_universe_checksum(
         args.pre_universe_fasta, args.pre_universe_sha256
     )
-    registry = load_registry(args.id_registry, args.pre_universe_fasta)
-    row = scorecard_row(args, universe_sha256, registry)
+    row = scorecard_row(args, universe_sha256)
     write_scorecard(args.output_file, row, include_comments=True)
     write_mqc_csv(args.mqc_csv, row)
 

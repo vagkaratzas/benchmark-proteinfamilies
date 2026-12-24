@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Turn one samplesheet row's MSAs into a flat `msas/` folder, or fail the row.
+"""Resolve one samplesheet row's MSAs once, for every scoring module, or fail the row.
 
-Every scoring module reads that folder, so a row rejected here publishes no score file. The gates
-are the scorer's own (`post_common.py`), so both give the same answer.
+Writes `members.tsv` (one row per MSA record) and `originals.tsv` (one per curated family member).
+The scoring modules read these two and no alignment, so a row rejected here publishes no score file.
 """
 
 import argparse
@@ -17,12 +17,13 @@ from post_common import (
     discover_alignment_files,
     examples,
     id_fractions,
-    iter_alignment_records,
     read_sequence_hashes,
-    resolve_records,
+    rejected_rows,
     strip_known_extension,
     verify_universe_checksum,
     warn_and_gate,
+    write_members,
+    write_originals,
     write_rejected,
 )
 
@@ -38,6 +39,8 @@ def parse_args():
     parser.add_argument(
         "--input_fasta", default=None, help="Optional FASTA the tool consumed."
     )
+    parser.add_argument("--original_base_dir", required=True)
+    parser.add_argument("--metadata", required=True)
     parser.add_argument("--id_registry", required=True)
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
@@ -146,43 +149,31 @@ def main():
     input_ids = (
         check_input_fasta(args.input_fasta, registry) if args.input_fasta else None
     )
-    n_raw = 0
-    members = set()
-    unmapped = []
-    ambiguous = []
-    for path in files:
-        # A truncated file ends in a bare header, which would count as a recovered member.
-        bare = {r.id for r in iter_alignment_records(path) if not len(r.seq)}
-        if bare:
-            raise SystemExit(
-                f"{path.name}: {len(bare)} records without a sequence: {examples(bare)}"
-            )
-        file_members, _frags, file_unmapped, file_ambiguous, file_n_raw = (
-            resolve_records(
-                path, registry, f"use_case:{strip_known_extension(path.name)}"
-            )
-        )
-        n_raw += file_n_raw
-        members |= file_members
-        unmapped += file_unmapped
-        ambiguous += file_ambiguous
-
-    if not n_raw:
+    rows = write_members("members.tsv", files, registry)
+    if not rows:
         raise SystemExit(
             f"No MSA records in msa_dir ({len(files)} files with a known extension: "
             f"{', '.join(KNOWN_ALIGNMENT_EXTENSIONS)})"
         )
+    members = {row["universe_id"] for row in rows if row["universe_id"]}
+    unmapped = rejected_rows(rows, "unmapped")
+    ambiguous = rejected_rows(rows, "ambiguous")
 
     # Left in the task's work directory for a rejected row; scoring publishes its own.
     write_rejected("unmapped.tsv", unmapped)
     write_rejected("ambiguous.tsv", ambiguous)
-    warn_and_gate(args, *id_fractions(n_raw, members, unmapped, ambiguous, registry))
+    warn_and_gate(
+        args, *id_fractions(len(rows), members, unmapped, ambiguous, registry)
+    )
 
     if input_ids is not None and members - input_ids:
         raise SystemExit(
             f"{len(members - input_ids)} MSA members are not in input_fasta: "
             f"{examples(members - input_ids)}"
         )
+    write_originals(
+        "originals.tsv", args.original_base_dir, args.metadata, registry, input_ids
+    )
 
 
 if __name__ == "__main__":

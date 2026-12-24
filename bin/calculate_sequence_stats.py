@@ -8,95 +8,40 @@ non-zero unknown count is a signal that ID resolution is drifting, not a routine
 
 import argparse
 import csv
-import os
-from collections import defaultdict
-from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from benchmark_ids import load_registry, resolve
+from benchmark_ids import load_registry
 from post_common import (
-    discover_alignment_files,
+    load_generated_families,
     verify_universe_checksum,
     write_rejected,
-    iter_alignment_records,
 )
 
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Parse alignment files and count original and decoy sequence matches."
+        description="Count original and decoy sequence matches."
     )
-    parser.add_argument("--alignment_folder", required=True)
+    parser.add_argument(
+        "--members", required=True, help="members.tsv of prepare_run.py."
+    )
     parser.add_argument("--id_registry", required=True)
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
     parser.add_argument("--output_prefix", default="sequence")
     parser.add_argument("--sample", default="")
     parser.add_argument("--tool", default="")
-    parser.add_argument(
-        "--num_workers",
-        type=int,
-        default=os.cpu_count() or 1,
-        help="Number of worker processes for alignment parsing.",
-    )
     return parser.parse_args()
-
-
-_WORKER_REGISTRY = None
-
-
-def init_worker(registry):
-    global _WORKER_REGISTRY
-    _WORKER_REGISTRY = registry
-
-
-def process_alignment_file(path):
-    original_count = defaultdict(int)
-    decoy_count = defaultdict(int)
-    unknown = []
-    path = Path(path)
-
-    for record in iter_alignment_records(path):
-        resolution = resolve(record.id, _WORKER_REGISTRY, str(record.seq))
-        if resolution.status != "resolved" or resolution.universe_id is None:
-            unknown.append(
-                {
-                    "raw_id": record.id,
-                    "candidates": ",".join(sorted(resolution.candidates)),
-                    "reason": f"{path.name}:{resolution.status}",
-                }
-            )
-            continue
-
-        source_type = _WORKER_REGISTRY.rows[resolution.universe_id].get("source_type")
-        if source_type == "family":
-            original_count[resolution.universe_id] += 1
-        elif source_type == "decoy":
-            decoy_count[resolution.universe_id] += 1
-
-    return original_count, decoy_count, unknown
 
 
 def write_counts_file(path, counts, universe_sha256, sample, tool):
     with Path(path).open("w", newline="") as handle:
-        writer = csv.DictWriter(
-            handle,
-            fieldnames=["sample", "tool", "universe_sha256", "universe_id", "count"],
-            delimiter="\t",
-        )
-        writer.writeheader()
+        writer = csv.writer(handle, delimiter="\t")
+        writer.writerow(["sample", "tool", "universe_sha256", "universe_id", "count"])
         for universe_id, count in sorted(
             counts.items(), key=lambda item: (-item[1], item[0])
         ):
-            writer.writerow(
-                {
-                    "sample": sample,
-                    "tool": tool,
-                    "universe_sha256": universe_sha256,
-                    "universe_id": universe_id,
-                    "count": count,
-                }
-            )
+            writer.writerow([sample, tool, universe_sha256, universe_id, count])
 
 
 def write_summary(
@@ -152,36 +97,26 @@ def main():
     universe_sha256 = verify_universe_checksum(
         args.pre_universe_fasta, args.pre_universe_sha256
     )
+    counts = {"family": {}, "decoy": {}}
     registry = load_registry(args.id_registry, args.pre_universe_fasta)
-
-    original_count = defaultdict(int)
-    decoy_count = defaultdict(int)
     for universe_id, row in registry.rows.items():
-        if row.get("source_type") == "family":
-            original_count[universe_id] = 0
-        elif row.get("source_type") == "decoy":
-            decoy_count[universe_id] = 0
-
-    alignment_files = discover_alignment_files(args.alignment_folder)
-    num_workers = max(1, args.num_workers)
-    if num_workers == 1 or len(alignment_files) <= 1:
-        init_worker(registry)
-        worker_results = [process_alignment_file(path) for path in alignment_files]
-    else:
-        with ProcessPoolExecutor(
-            max_workers=num_workers,
-            initializer=init_worker,
-            initargs=(registry,),
-        ) as executor:
-            worker_results = list(executor.map(process_alignment_file, alignment_files))
+        if row.get("source_type") in counts:
+            counts[row["source_type"]][universe_id] = 0
+    original_count, decoy_count = counts["family"], counts["decoy"]
 
     unknown = []
-    for original_delta, decoy_delta, file_unknown in worker_results:
-        for universe_id, count in original_delta.items():
-            original_count[universe_id] += count
-        for universe_id, count in decoy_delta.items():
-            decoy_count[universe_id] += count
-        unknown.extend(file_unknown)
+    for family in load_generated_families(args.members):
+        for row in family["rows"]:
+            if not row["universe_id"]:
+                unknown.append(
+                    {
+                        "raw_id": row["raw_id"],
+                        "candidates": row["candidates"],
+                        "reason": f"{family['file']}:{row['status']}",
+                    }
+                )
+            elif row["source_type"] in counts:
+                counts[row["source_type"]][row["universe_id"]] += 1
 
     prefix = args.output_prefix
     write_counts_file(

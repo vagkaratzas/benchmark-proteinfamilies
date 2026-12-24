@@ -14,7 +14,12 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "bin"))
 
 import calculate_jaccard_similarity as cjs  # noqa: E402  (must follow sys.path.insert above)
-from benchmark_ids import sha1_of  # noqa: E402
+from benchmark_ids import load_registry, sha1_of  # noqa: E402
+from post_common import (  # noqa: E402
+    discover_alignment_files,
+    write_members,
+    write_originals,
+)
 
 
 def write_fasta(path, records):
@@ -99,7 +104,11 @@ class JaccardPruningTest(unittest.TestCase):
             scored_pairs = 0
             original_similarity = cjs.jaccard_similarity
             original_argv = sys.argv
-            original_cpu_count = getattr(getattr(cjs, "os", None), "cpu_count", None)
+            tables = load_registry(registry, universe)
+            write_members(
+                tmp / "members.tsv", discover_alignment_files(use_case_dir), tables
+            )
+            write_originals(tmp / "originals.tsv", original_base, metadata, tables)
 
             def counting_similarity(set1, set2):
                 nonlocal scored_pairs
@@ -109,12 +118,10 @@ class JaccardPruningTest(unittest.TestCase):
             cjs.jaccard_similarity = counting_similarity
             sys.argv = [
                 "calculate_jaccard_similarity.py",
-                "--use_case_dir",
-                str(use_case_dir),
-                "--original_base_dir",
-                str(original_base),
-                "--metadata",
-                str(metadata),
+                "--members",
+                str(tmp / "members.tsv"),
+                "--originals",
+                str(tmp / "originals.tsv"),
                 "--id_registry",
                 str(registry),
                 "--pre_universe_fasta",
@@ -133,17 +140,12 @@ class JaccardPruningTest(unittest.TestCase):
                 "0.1",
             ]
 
-            if hasattr(cjs, "os"):
-                cjs.os.cpu_count = lambda: 1
-
             try:
                 with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                     cjs.main()
             finally:
                 cjs.jaccard_similarity = original_similarity
                 sys.argv = original_argv
-                if hasattr(cjs, "os") and original_cpu_count is not None:
-                    cjs.os.cpu_count = original_cpu_count
 
         self.assertLessEqual(scored_pairs, 2 * n_families)
 

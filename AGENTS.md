@@ -189,19 +189,20 @@ and `pipeline_completion`.
   _Decoys_) and emits `combined_decoy.faa` + `universe.sha256`.
 - **`workflows/post.nf`** — samplesheet-driven, one `meta` map per row, per-`${meta.id}` publishDir.
   `VERIFY_UNIVERSE` runs once and scoring takes the registry from it, so no row is scored before it
-  passes. `PREPARE_RUN` then turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
-  applies the ID gates; every scoring module reads that, so a rejected row publishes no score file.
+  passes. `SCORE_RUN` is one task per row: `bin/score_run.py` calls `prepare_run.py` (MSAs from a
+  directory or tar.gz, the ID gates, then `members.tsv` and `originals.tsv` with every resolved id) and
+  each scoring script's `main` in one process, so a rejected row publishes no score file.
   Jaccard, per-family P/R/F1, split/merge topology, decoy recruitment, coverage, scorecard,
   cross-run comparison, MultiQC.
 
 ### Layout
 
-- `modules/local/` — 30 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
+- `modules/local/` — 23 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
   `tag`, a `label` and a `stub:` block. `modules/nf-core/` — DIAMOND (`makedb`, `blastp`), MultiQC.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 26 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+- `bin/` — 28 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
@@ -218,7 +219,8 @@ There is no `versions.yml` and no collector process.
 
 - **`bin/` helper import.** Nextflow puts `bin/` on `PATH`, not `PYTHONPATH`. Modules that import
   `benchmark_ids` / `post_common` stage them as `path` inputs and start the script block with
-  `export PYTHONPATH="\$PWD:\${PYTHONPATH:-}"`. The `:-` matters: `.command.sh` runs under
+  `export PYTHONPATH="\$PWD:\${PYTHONPATH:-}"`. A new import of `score_run.py` or of a script it calls
+  goes into `ch_scoring_scripts` in `score_samples` too. The `:-` matters: `.command.sh` runs under
   `bash -ue`, so a bare `$PYTHONPATH` aborts the task when it is unset.
 - **Every `bin/*.py` needs `#!/usr/bin/env python3` and the executable bit.** Losing either fails at
   runtime (exit 126, or `sh` trying to run `import`), and no `-stub` run will catch it.
@@ -285,15 +287,14 @@ sample,tool,msa_dir,clustering_tsv,input_fasta,trace
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
 directory, or a `.tar.gz` / `.tgz` of it, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
-cross-checks MSA completeness, and `INVESTIGATE_MATCHED_ORIGINALS` is gated on it declaratively via
-`ext.when = { meta.has_clustering }` in `conf/modules.config` — not by an `if` in the workflow.
+cross-checks MSA completeness, and `score_run.py` writes `investigation/` only for a row that has one.
 
-`input_fasta` is optional: the FASTA the tool consumed. `PREPARE_RUN` checks its records against the
+`input_fasta` is optional: the FASTA the tool consumed. `prepare_run.py` checks its records against the
 registry by sequence and the MSA members against it by id only, since tools trim and realign.
-`CALCULATE_DB_SEQUENCE_COVERAGE` reports the originals absent from it as `input_loss`.
+`calculate_db_sequence_coverage.py` reports the originals absent from it as `input_loss`.
 
 `trace` is optional: the Nextflow trace of the tool run, written with `conf/arms/trace.config`.
-`CALCULATE_RUNTIME` (after `PREPARE_RUN`, so a rejected run publishes none) writes `runtime.tsv`, one
+`calculate_runtime.py` (after the gates, so a rejected run publishes none) writes `runtime.tsv`, one
 row per sample, empty cells without a trace; `compare_benchmark_runs.py` left-joins them by `sample`.
 Wall time is the latest `complete` minus the earliest `submit` over tasks that are not `CACHED`
 (a cached row repeats the timestamps of the run that made it); the trace config writes both as

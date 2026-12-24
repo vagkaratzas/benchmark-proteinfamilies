@@ -22,8 +22,8 @@ class PostCanonicalisationTest(unittest.TestCase):
             result = subprocess.run(
                 [
                     sys.executable,
-                    str(REPO / "bin" / "calculate_jaccard_similarity.py"),
-                    "--use_case_dir",
+                    str(REPO / "bin" / "score_run.py"),
+                    "--msas",
                     str(FIXTURE / "tool_mangled_ambiguous"),
                     "--original_base_dir",
                     str(FIXTURE / "sampled_fasta"),
@@ -35,25 +35,31 @@ class PostCanonicalisationTest(unittest.TestCase):
                     str(FIXTURE / "combined_decoy.faa"),
                     "--pre_universe_sha256",
                     str(FIXTURE / "universe.sha256"),
-                    "--output_file",
-                    str(tmp / "jaccard.tsv"),
-                    "--unmapped_file",
-                    str(tmp / "unmapped.tsv"),
-                    "--ambiguous_file",
-                    str(tmp / "ambiguous.tsv"),
-                    "--qc_file",
-                    str(tmp / "qc.tsv"),
-                    "--similarity_threshold",
+                    "--association_threshold",
                     "0.1",
+                    "--min_intersection_size",
+                    "1",
+                    "--max_unmapped_fraction",
+                    "0.05",
+                    "--max_ambiguous_fraction",
+                    "0.01",
+                    "--match_threshold",
+                    "0.1",
+                    "--sample",
+                    "mangled",
+                    "--tool",
+                    "unit",
                 ],
-                cwd=REPO,
+                cwd=tmp,
                 env=env,
                 text=True,
                 capture_output=True,
             )
             self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
 
-            with (tmp / "jaccard.tsv").open() as handle:
+            with (
+                tmp / "reproducibility_stats" / "jaccard_similarities.csv"
+            ).open() as handle:
                 edges = list(csv.DictReader(handle, delimiter="\t"))
             self.assertTrue(edges, "expected at least one matched original family")
             self.assertGreater(
@@ -65,7 +71,7 @@ class PostCanonicalisationTest(unittest.TestCase):
                 "coordinate-suffixed IDs must resolve to their universe IDs",
             )
 
-            with (tmp / "qc.tsv").open() as handle:
+            with (tmp / "reproducibility_stats" / "jaccard_qc.tsv").open() as handle:
                 qc = next(csv.DictReader(handle, delimiter="\t"))
             self.assertAlmostEqual(float(qc["unmapped_fraction"]), 0.0, places=6)
 

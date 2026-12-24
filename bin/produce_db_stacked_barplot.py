@@ -2,6 +2,7 @@
 """Stacked barplot of matched vs unmatched curated families per database layer."""
 
 import argparse
+from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -21,6 +22,7 @@ def main(input_file, output_file):
         ax.set_yticks([])
         plt.tight_layout()
         plt.savefig(output_file, dpi=300)
+        plt.close(fig)
         return
     else:
         layers = sorted(df["db_layer"].dropna().unique())
@@ -42,6 +44,7 @@ def main(input_file, output_file):
     ax.legend(title="DB")
     plt.tight_layout()
     plt.savefig(output_file, dpi=300)
+    plt.close(ax.figure)
 
 
 if __name__ == "__main__":
@@ -49,10 +52,14 @@ if __name__ == "__main__":
         description="Generate similarity score barplot by db_layer."
     )
     parser.add_argument(
-        "--input_file", required=True, help="Path to the input TSV file."
+        "--input_files", nargs="+", required=True, help="Jaccard edge list of each run."
     )
+    parser.add_argument("--samples", nargs="+", required=True)
     parser.add_argument(
-        "--output_file", required=True, help="Path to save the output PNG file."
+        "--output_dir", required=True, help="Folder to write one folder per run into."
     )
     args = parser.parse_args()
-    main(args.input_file, args.output_file)
+    for sample, input_file in zip(args.samples, args.input_files, strict=True):
+        output_dir = Path(args.output_dir) / sample
+        output_dir.mkdir(parents=True)
+        main(input_file, output_dir / "stacked_barplot.png")

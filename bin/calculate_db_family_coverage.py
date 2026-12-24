@@ -10,7 +10,7 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
-from post_common import family_files_from_metadata, verify_universe_checksum
+from post_common import load_original_families, verify_universe_checksum
 
 
 def parse_args():
@@ -23,12 +23,7 @@ def parse_args():
         help="Path to the TSV file with similarity results.",
     )
     parser.add_argument(
-        "--original_families_dir",
-        required=True,
-        help="Base directory containing original family FASTA files organized by database.",
-    )
-    parser.add_argument(
-        "--metadata", required=True, help="Sampled metadata CSV with db/dbkey columns."
+        "--originals", required=True, help="originals.tsv of prepare_run.py."
     )
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
@@ -52,12 +47,10 @@ def extract_hit_families(similarity_results_path):
     return hit_families
 
 
-def count_hits_per_database(original_base_dir, metadata, hit_families):
+def count_hits_per_database(originals, hit_families):
     totals = defaultdict(set)
-    for db, family, _path, _row in family_files_from_metadata(
-        original_base_dir, metadata
-    ):
-        totals[db].add(family)
+    for original in originals:
+        totals[original["db_layer"]].add(original["family"])
 
     rows = []
     for db in sorted(totals):
@@ -81,9 +74,7 @@ def main():
         args.pre_universe_fasta, args.pre_universe_sha256
     )
     hit_families = extract_hit_families(args.similarity_results)
-    rows = count_hits_per_database(
-        args.original_families_dir, args.metadata, hit_families
-    )
+    rows = count_hits_per_database(load_original_families(args.originals), hit_families)
 
     with Path(args.output_file).open("w", newline="") as handle:
         writer = csv.DictWriter(

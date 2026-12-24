@@ -12,7 +12,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 FIXTURE = REPO / "assets" / "fixtures" / "universe"
 EXPECTED = REPO / "assets" / "fixtures" / "expected" / "jaccard_edges.sorted.tsv"
-SCRIPT = REPO / "bin" / "calculate_jaccard_similarity.py"
+SCRIPT = REPO / "bin" / "score_run.py"
 
 
 def canonical_rows(path):
@@ -48,12 +48,13 @@ class JaccardEquivalenceTest(unittest.TestCase):
             env["PYTHONPATH"] = f"{REPO / 'bin'}:{env.get('PYTHONPATH', '')}"
 
             for tool_dir in sorted(FIXTURE.glob("tool_*")):
-                output = tmp / f"{tool_dir.name}.tsv"
+                run_dir = tmp / tool_dir.name
+                run_dir.mkdir()
                 result = subprocess.run(
                     [
                         sys.executable,
                         str(SCRIPT),
-                        "--use_case_dir",
+                        "--msas",
                         str(tool_dir),
                         "--original_base_dir",
                         str(FIXTURE / "sampled_fasta"),
@@ -65,30 +66,32 @@ class JaccardEquivalenceTest(unittest.TestCase):
                         str(FIXTURE / "combined_decoy.faa"),
                         "--pre_universe_sha256",
                         str(FIXTURE / "universe.sha256"),
-                        "--output_file",
-                        str(output),
-                        "--unmapped_file",
-                        str(tmp / f"{tool_dir.name}.unmapped.tsv"),
-                        "--ambiguous_file",
-                        str(tmp / f"{tool_dir.name}.ambiguous.tsv"),
-                        "--qc_file",
-                        str(tmp / f"{tool_dir.name}.qc.tsv"),
-                        "--similarity_threshold",
+                        "--association_threshold",
                         "0.1",
-                        "--num_workers",
-                        "2",
+                        "--min_intersection_size",
+                        "1",
+                        "--max_unmapped_fraction",
+                        "0.05",
+                        "--max_ambiguous_fraction",
+                        "0.01",
+                        "--match_threshold",
+                        "0.1",
                         "--sample",
                         "fixture",
                         "--tool",
                         tool_dir.name,
                     ],
-                    cwd=REPO,
+                    cwd=run_dir,
                     env=env,
                     text=True,
                     capture_output=True,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
-                rows.extend(canonical_rows(output))
+                rows.extend(
+                    canonical_rows(
+                        run_dir / "reproducibility_stats" / "jaccard_similarities.csv"
+                    )
+                )
 
         self.assertEqual(canonical_tsv(rows), EXPECTED.read_bytes())
 
