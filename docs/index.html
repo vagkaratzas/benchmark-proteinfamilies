@@ -424,15 +424,17 @@
       <section id="tune" aria-labelledby="tune-h">
         <h2 id="tune-h">Use A: a loop that tunes itself</h2>
         <p>
-          A family tool has many settings. Which ones bring back what curators made? You can let a loop find out: run
-          the tool, read the score, pick the next settings near the best so far, and repeat.
+          The goal is to find the best parameters for <strong>your own tool</strong>, and then to fix them for your real
+          data. Which ones bring back what curators made? You can let a loop find out: run the tool, read the score,
+          pick the next parameters near the best so far, and repeat.
         </p>
         <ol class="loop" aria-label="The loop">
-          <li><b>1. Pick settings</b><span>your script or agent</span></li>
-          <li><b>2. Run the tool</b><span>you, outside the pipeline</span></li>
+          <li><b>1. Pick parameters</b><span>your script or agent</span></li>
+          <li><b>2. Run your tool with them</b><span>you, outside the pipeline</span></li>
           <li><b>3. Score</b><span>POST</span></li>
           <li><b>4. Read the table</b><span>your script or agent, then back to step 1</span></li>
         </ol>
+        <p>When the score stops improving, the loop ends. Keep the best parameters and use them for every real run.</p>
         <p>
           <strong>The pipeline does not run this loop.</strong> It supplies the universe and the scores. Something
           outside drives it: a script, a workflow or an AI agent. The
@@ -446,6 +448,13 @@
           There is a trap. If the loop sees only one universe, it learns that universe, lucky accidents included. Watch
           the same search twice: once on one universe, once on the average of four. Then both winners sit an exam on
           eight universes that they have never seen.
+        </p>
+        <p>
+          The maps below show the two parameters of the toy tool. <strong>Cluster width</strong> is how different two
+          proteins may be to start a family together: in a real tool, a lower identity or coverage cutoff of the first
+          clustering is a larger width. <strong>Reach</strong> is how far a started family looks for more members: a
+          looser E-value cutoff of the profile search is a longer reach. Each dot is one choice of both, colored by its
+          score. Your tool has its own parameters, often more than two.
         </p>
         <div class="card">
           <div class="buttons">
