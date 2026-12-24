@@ -32,6 +32,17 @@ for NCBIFAM, PANTHER, HAMAP and PFAM protein families.
 Their member amino acid sequences are compiled in a fasta file,
 along with unrelated sequences from UniProt-SwissProt.
 
+These decoys are proteins that no tool should put in a family. PRE draws a random pool of SwissProt
+proteins (`--decoy_pool_factor`, 3 per decoy asked for, one per SwissProt protein name) and keeps
+only those that are related
+
+- to no sampled family: no DIAMOND hit (`--sensitive --masking 0`, e-value up to 1) and no `hmmsearch` hit of a
+  profile built from each family (e-value up to 1);
+- to no other decoy, by the same DIAMOND search, so decoys have next to nothing to form families with.
+
+`pre/decoys/decoy_selection.tsv` counts what each step left out. PRE stops if the pool holds fewer
+unrelated proteins than `--num_decoys`; raise `--decoy_pool_factor` then.
+
 A configuration file can provide the following paths:
 
 ```
@@ -89,6 +100,7 @@ pre/id_registry.tsv
 pre/universe.sha256
 pre/families/sampled/sampled_fasta/                <- the curated originals
 pre/families/sampled/updated_sampled_metadata.csv
+pre/decoys/decoy_selection.tsv                     <- how many candidates each decoy filter dropped
 pre/databases/                                     <- whatever was downloaded, for reuse
 ```
 

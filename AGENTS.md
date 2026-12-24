@@ -185,8 +185,8 @@ and `pipeline_completion`.
 - **`workflows/pre.nf`** — parses the InterPro hierarchy, extracts metadata from however many
   member databases survived `--skip_*` (one keyed `DOWNLOAD_DBS.out.member_dbs` channel fanned out
   through one parameterised `EXTRACT_DB_METADATA`), samples families respecting tree structure,
-  emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then generates decoys via DIAMOND
-  BLASTP against SwissProt and emits `combined_decoy.faa` + `universe.sha256`.
+  emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then picks decoys (see
+  _Decoys_) and emits `combined_decoy.faa` + `universe.sha256`.
 - **`workflows/post.nf`** — samplesheet-driven, one `meta` map per row, per-`${meta.id}` publishDir.
   `VERIFY_UNIVERSE` runs once and scoring takes the registry from it, so no row is scored before it
   passes. `PREPARE_RUN` then turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
@@ -263,6 +263,7 @@ There is no `versions.yml` and no collector process.
 | `min_membership`         | 25      | minimum different (ungapped) sequences per family to be sampled                                                                                                                                                       |
 | `num_per_db`             | 50      | families sampled per database                                                                                                                                                                                         |
 | `num_decoys`             | 10000   | SwissProt decoys                                                                                                                                                                                                      |
+| `decoy_pool_factor`      | 3       | SwissProt candidates drawn per decoy; about 40 % pass every filter at the defaults, fewer in a larger pool                                                                                                            |
 | `seed`                   | `null`  | **nondeterministic by design.** A fresh random family pool per PRE run is the sampling design; cross-run comparability is enforced by `universe.sha256`, not by seeding. Set it only to reproduce a specific PRE run. |
 | `match_threshold`        | 0.5     | a reported family match (was `jaccard_similarity_threshold`)                                                                                                                                                          |
 | `association_threshold`  | 0.1     | an edge considered for split/merge topology                                                                                                                                                                           |
@@ -322,6 +323,32 @@ into five from one that merges five into one. Therefore:
   yet.
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
+
+## Decoys
+
+A decoy must be a protein that belongs in no family, or the benchmark counts correct work as an
+error. The first rule, "no default DIAMOND hit to a sampled family", was not enough (universe of 150
+families, 10,000 decoys, 2026-12-24):
+
+- Decoys were relatives of each other. SwissProt is full of orthologs, so 5,148 of the 10,000 were
+  recruited by a real run, and 691 of its 918 families held decoys only.
+- 245 decoys matched a sampled family's own profile (`hmmsearch`, e-value up to 0.001).
+
+`GENERATE_DECOYS` therefore draws a pool, searches it once with DIAMOND against the families plus the
+pool itself, and once with one profile per family, and takes a random set without any relation. The
+e-value of 1 is deliberate: an unrelated protein lost by chance costs nothing. `--max-target-seqs 0`
+matters: with DIAMOND's default of 25, related pool proteins could hide a hit to a family. So does
+`--masking 0`: repeat masking hid zinc fingers, keratins and metallothioneins from each other. Profiles
+come from up to 200 members per family; on that universe they missed none of the hits with an e-value
+up to 0.01 that profiles of all members found.
+
+On the same sampled families, the same run (`standard_lv1`) recruits 25 decoys instead of 5,148, with 5
+decoy-only families instead of 691 and none mixed with curated sequences instead of 12. PRE takes about
+70 s longer for it (164 against 96 s on 12 cores).
+
+Two consequences. The composite does not compare with older universes: its split/merge part divides by
+the number of families, which decoy-only families inflated. And decoys are the SwissProt proteins with
+few relatives, shorter than the old ones (median 256 against 307 residues).
 
 ## NCBIFAM Note
 

@@ -1,14 +1,15 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
 name: "identify_uniprot_decoys"
-description: "Pick SwissProt proteins with no DIAMOND hit against the curated families to serve as decoys."
+description: "Select decoys: candidates related neither to a sampled family nor to each other."
 keywords:
   - decoy
   - swissprot
   - diamond
+  - hmmer
 tools:
   - "identify_uniprot_decoys":
-      description: "Pick SwissProt proteins with no DIAMOND hit against the curated families to serve as decoys."
+      description: "Select decoys: candidates related neither to a sampled family nor to each other."
       homepage: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/identify_uniprot_decoys/"
       documentation: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/identify_uniprot_decoys/"
       tool_dev_url: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/identify_uniprot_decoys/"
@@ -19,32 +20,43 @@ input:
         type: map
         description: |
           Groovy Map containing sample information
-          e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-    - hits:
+          e.g. `[ id:'decoy_pool' ]`
+    - pool:
         type: file
-        description: "DIAMOND BLASTP tabular hits against the curated families."
+        description: "Decoy candidates, in random order."
+        pattern: "*.fasta"
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'decoy_pool' ]`
+    - diamond_hits:
+        type: file
+        description: "DIAMOND BLASTP tabular hits of the candidates against families plus candidates."
         pattern: "*.txt"
   - - meta:
         type: map
         description: |
           Groovy Map containing sample information
-          e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-    - sp_fasta:
+          e.g. `[ id:'decoy_pool' ]`
+    - profile_hits:
         type: file
-        description: "SwissProt FASTA."
-        pattern: "*.fasta"
+        description: "hmmsearch target table of the family profiles on the candidates."
+        pattern: "*.tbl"
   - - num_decoys:
         type: integer
         description: "Number of decoys to select."
-  - - seed:
-        type: integer
-        description: "Random seed. `null` leaves sampling nondeterministic, which is the design."
 output:
   decoys:
     - - "decoys.fasta":
           type: file
           description: "Decoy sequences."
           pattern: "decoys.fasta"
+  log:
+    - - "decoy_selection.tsv":
+          type: file
+          description: "Number of candidates left out at each step."
+          pattern: "decoy_selection.tsv"
   versions_python:
     - - ${task.process}:
           type: string
@@ -53,16 +65,6 @@ output:
           type: string
           description: The tool name
       - python --version 2>&1 | sed 's/Python //g':
-          type: eval
-          description: The expression to obtain the version of the tool
-  versions_pyfastx:
-    - - ${task.process}:
-          type: string
-          description: The process the versions were collected from
-      - pyfastx:
-          type: string
-          description: The tool name
-      - python -c "import importlib.metadata; print(importlib.metadata.version('pyfastx'))":
           type: eval
           description: The expression to obtain the version of the tool
 topics:
@@ -74,15 +76,6 @@ topics:
           type: string
           description: The tool name
       - python --version 2>&1 | sed 's/Python //g':
-          type: eval
-          description: The expression to obtain the version of the tool
-    - - ${task.process}:
-          type: string
-          description: The process the versions were collected from
-      - pyfastx:
-          type: string
-          description: The tool name
-      - python -c "import importlib.metadata; print(importlib.metadata.version('pyfastx'))":
           type: eval
           description: The expression to obtain the version of the tool
 authors:

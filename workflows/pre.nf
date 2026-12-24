@@ -32,6 +32,7 @@ workflow PRE {
     min_membership
     num_per_db
     num_decoys
+    decoy_pool_factor
     seed
 
     main:
@@ -120,9 +121,11 @@ workflow PRE {
     //
     GENERATE_DECOYS(
         PREPARE_BENCHMARK_FASTA.out.fasta,
+        PREPARE_BENCHMARK_FASTA.out.fasta_folder,
         PREPARE_BENCHMARK_FASTA.out.registry,
         DOWNLOAD_DBS.out.swissprot,
         num_decoys,
+        decoy_pool_factor,
         run_seed
     )
 

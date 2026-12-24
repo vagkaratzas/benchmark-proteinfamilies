@@ -1,0 +1,116 @@
+{
+    "swissprot fixture - pool of two": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_pool.fasta:md5,440f0af6da77cd8660ae5cd21db70e7d"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_search_db.fasta:md5,755ee1c650a16834c074e682d52aedac"
+                    ]
+                ],
+                "2": [
+                    [
+                        "SAMPLE_DECOY_POOL",
+                        "python",
+                        "3.13.0"
+                    ]
+                ],
+                "pool": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_pool.fasta:md5,440f0af6da77cd8660ae5cd21db70e7d"
+                    ]
+                ],
+                "search_db": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_search_db.fasta:md5,755ee1c650a16834c074e682d52aedac"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "SAMPLE_DECOY_POOL",
+                        "python",
+                        "3.13.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:40:12.763438364",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "swissprot fixture - pool of two - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_pool.fasta:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_search_db.fasta:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "2": [
+                    [
+                        "SAMPLE_DECOY_POOL",
+                        "python",
+                        "3.13.0"
+                    ]
+                ],
+                "pool": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_pool.fasta:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "search_db": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "decoy_search_db.fasta:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "SAMPLE_DECOY_POOL",
+                        "python",
+                        "3.13.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:40:34.357409586",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

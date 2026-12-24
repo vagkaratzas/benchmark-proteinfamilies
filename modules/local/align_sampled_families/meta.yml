@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "align_sampled_families"
+description: "Align up to 200 members of every sampled family with FAMSA."
+keywords:
+  - alignment
+  - famsa
+  - protein family
+tools:
+  - "align_sampled_families":
+      description: "Align up to 200 members of every sampled family with FAMSA."
+      homepage: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/align_sampled_families/"
+      documentation: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/align_sampled_families/"
+      tool_dev_url: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/align_sampled_families/"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - sampled_fasta:
+        type: file
+        description: "Folder with one FASTA per sampled family, under one folder per database."
+        pattern: "sampled_fasta"
+output:
+  alignments:
+    - - "alignments":
+          type: file
+          description: "One aligned FASTA per family."
+          pattern: "alignments"
+  versions_famsa:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - famsa:
+          type: string
+          description: The tool name
+      - famsa -help 2>&1 | sed '2!d;s/.*version //;s/ .*//':
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - famsa:
+          type: string
+          description: The tool name
+      - famsa -help 2>&1 | sed '2!d;s/.*version //;s/ .*//':
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@vagkaratzas"
+maintainers:
+  - "@vagkaratzas"

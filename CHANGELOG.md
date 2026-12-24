@@ -106,6 +106,13 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   the composite.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
+- Stricter decoys. A decoy used to be any SwissProt protein without a default DIAMOND hit to a sampled
+  family; now it is related neither to a sampled family (sensitive DIAMOND search, plus a profile search
+  with FAMSA and HMMER) nor to another decoy, so decoys hardly form families of their own.
+  `pre/decoys/decoy_selection.tsv` counts what each filter dropped, and PRE fails when it finds fewer
+  than `--num_decoys`. New parameter `--decoy_pool_factor` (default 3). The same `--seed` now gives
+  other decoys; the sampled families stay the same. On one universe, a proteinfamilies run recruited 25
+  of 10,000 decoys instead of 5,148. Composite scores do not compare with those of older universes.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.

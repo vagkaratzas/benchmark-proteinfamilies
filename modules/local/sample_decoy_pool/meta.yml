@@ -1,0 +1,82 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "sample_decoy_pool"
+description: "Draw a random pool of SwissProt proteins, one per protein name, as decoy candidates."
+keywords:
+  - decoy
+  - swissprot
+  - sampling
+tools:
+  - "sample_decoy_pool":
+      description: "Draw a random pool of SwissProt proteins, one per protein name, as decoy candidates."
+      homepage: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/sample_decoy_pool/"
+      documentation: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/sample_decoy_pool/"
+      tool_dev_url: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/sample_decoy_pool/"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'decoy_pool' ]`
+    - sp_fasta:
+        type: file
+        description: "SwissProt FASTA."
+        pattern: "*.fasta"
+  - - families_fasta:
+        type: file
+        description: "Sampled family sequences (`combined_db.faa`)."
+        pattern: "*.faa"
+  - - pool_size:
+        type: integer
+        description: "Number of candidates to draw."
+  - - seed:
+        type: integer
+        description: "Random seed."
+output:
+  pool:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'decoy_pool' ]`
+      - "decoy_pool.fasta":
+          type: file
+          description: "Candidates, in random order."
+          pattern: "decoy_pool.fasta"
+  search_db:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'decoy_pool' ]`
+      - "decoy_search_db.fasta":
+          type: file
+          description: "Family sequences plus the candidates, the DIAMOND database."
+          pattern: "decoy_search_db.fasta"
+  versions_python:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - python:
+          type: string
+          description: The tool name
+      - python --version 2>&1 | sed 's/Python //g':
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - python:
+          type: string
+          description: The tool name
+      - python --version 2>&1 | sed 's/Python //g':
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@vagkaratzas"
+maintainers:
+  - "@vagkaratzas"

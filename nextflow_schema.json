@@ -192,6 +192,14 @@
                     "pattern": "^-?\\d+$",
                     "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
                 },
+                "decoy_pool_factor": {
+                    "type": ["integer", "string"],
+                    "description": "SwissProt proteins drawn as candidates per decoy asked for. Raise it when PRE reports too few unrelated decoys; the decoy searches get slower.",
+                    "default": 3,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
                 "seed": {
                     "type": ["integer", "string", "null"],
                     "description": "Optional random seed for reproducible PRE family and decoy sampling. When unset, PRE draws one and records it in the registry header.",
