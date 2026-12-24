@@ -223,6 +223,7 @@ post/<sample>/scorecard/               scorecard.tsv
 post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt
 post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
+                                       paired_comparison.csv     (every two runs, family by family)
 pipeline_info/                         software_versions.yml
 ```
 
@@ -233,6 +234,20 @@ pipeline_info/                         software_versions.yml
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
   `EXPLORATORY` composite (rank 1 = highest, sorted descending), with every raw component published
   beside it so the ranking is auditable.
+
+- `post/comparison/paired_comparison.csv`: every two runs over the same curated families. Each family
+  counts with its best F1 in a run, any overlap, and with 0 if the run missed it. `mean_difference` is
+  `run_a` minus `run_b` (`run_a` ranks higher), with a 95 % bootstrap interval (`ci95_low`, `ci95_high`;
+  5000 draws, fixed seed) and the families that `run_a` does better, worse or within 0.01; one row for
+  `all` and one per `db_layer`. The interval covers the choice of families, not a rerun of the tool or
+  another universe. Not part of the composite.
+- Decoy contamination: `curated_count` and `contaminating_decoy_count` in `decoy_stats.csv` count the
+  decoys in a family that also holds curated sequences. `benchmark_comparison.csv` sums them as
+  `contaminating_decoy_rows`, `n_contaminated_families` and `n_decoy_only_families`. They count MSA
+  rows: two regions of one decoy count twice. Families of decoys only do not harm a
+  curated family, so they are listed apart; PRE leaves few decoys that can form one. Not part of the composite.
+
+A `sample` may not be named `comparison` or `multiqc`: those are folders of the report.
 
 `match_threshold` (default 0.5, a reported family match) and `association_threshold` (default 0.1, an
 edge considered for split/merge topology) are two different notions of "match" in one report — never

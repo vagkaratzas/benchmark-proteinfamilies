@@ -106,6 +106,12 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   `multi_family_fraction` (share of the recruited sequences in two or more families). The F1 scores
   take the best family per original, so near-copies of a family cost a tool nothing there. Not part of
   the composite.
+- `paired_comparison.csv`: every two runs of a samplesheet over the same curated families, with the mean
+  difference of the best F1, a seeded 95 % bootstrap interval and better / worse / within 0.01 counts,
+  overall and per `db_layer`.
+- Decoy contamination: `curated_count` and `contaminating_decoy_count` in `decoy_stats.csv`;
+  `contaminating_decoy_rows`, `n_contaminated_families` and `n_decoy_only_families` in
+  `benchmark_comparison.csv`. Not part of the composite.
 - Warnings of a scoring task (low universe coverage, skipped files) also reach the pipeline log.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
@@ -154,6 +160,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- The POST report put all tables into one mixed section, and its plots drew one bar per tool, summing
+  the runs of a parameter sweep. Each table now has its section and each run its bar.
 - A gzipped `input_fasta` or `clustering_tsv` failed with a `UnicodeDecodeError`.
 - `--scorecard_weights` accepted negative and `NaN` weights, which gave a composite above 1 or none.
 - The download modules had no container, so under a container profile they ran with whatever `curl` and

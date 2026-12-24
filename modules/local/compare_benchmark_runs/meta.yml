@@ -40,6 +40,17 @@ input:
         type: file
         description: "Per-run `runtime.tsv` (CPU hours, wall time, task counts; empty cells for a run without a trace), left-joined by sample."
         pattern: "*.tsv"
+  - - decoy_stats:
+        type: file
+        description: "Per-run `decoy_stats.csv`."
+        pattern: "*.csv"
+  - - sampled_fasta:
+        type: directory
+        description: "PRE `sampled_fasta/`; with the metadata, it lists the curated families, missed ones included."
+  - - metadata:
+        type: file
+        description: "PRE `updated_sampled_metadata.csv`."
+        pattern: "*.csv"
   - - benchmark_ids:
         type: file
         description: "`bin/benchmark_ids.py`, staged as a library (Nextflow puts bin/ on PATH, not PYTHONPATH)."
@@ -59,6 +70,16 @@ output:
           type: file
           description: "Ranked cross-run comparison table."
           pattern: "benchmark_comparison.csv"
+  paired:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "paired_comparison.csv":
+          type: file
+          description: "Every two runs compared over the same curated families: mean F1 difference with a bootstrap interval, overall and per database."
+          pattern: "paired_comparison.csv"
   mqc_csv:
     - - meta:
           type: map

@@ -99,6 +99,7 @@ workflow POST {
         SCORE_SAMPLES.out.summary,
         SCORE_SAMPLES.out.coverage,
         SCORE_SAMPLES.out.runtime,
+        SCORE_SAMPLES.out.decoys,
         SCORE_SAMPLES.out.mqc,
         ch_metadata,
         ch_sampled_fasta,

@@ -16,6 +16,7 @@ workflow REPORT_BENCHMARK {
     summary          // per-sample split/merge summary
     coverage         // per-sample db-layer sequence coverage
     runtime          // per-sample runtime.tsv
+    decoys           // per-sample decoy_stats.csv
     score_mqc        // MultiQC files produced during scoring
     metadata         // PRE sampled_metadata.csv
     sampled_fasta    // PRE sampled_fasta/
@@ -54,6 +55,9 @@ workflow REPORT_BENCHMARK {
         summary.map   { _meta, file -> file }.collect(),
         coverage.map  { _meta, file -> file }.collect(),
         runtime.map   { _meta, file -> file }.collect(),
+        decoys.map    { _meta, file -> file }.collect(),
+        sampled_fasta,
+        metadata,
         benchmark_ids,
         post_common
     )
@@ -77,5 +81,6 @@ workflow REPORT_BENCHMARK {
 
     emit:
     comparison     = COMPARE_BENCHMARK_RUNS.out.comparison
+    paired         = COMPARE_BENCHMARK_RUNS.out.paired
     barplot        = PRODUCE_DB_STACKED_BARPLOT.out.barplot
 }
