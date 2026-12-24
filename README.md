@@ -92,26 +92,26 @@ pre/families/sampled/updated_sampled_metadata.csv
 pre/databases/                                     <- whatever was downloaded, for reuse
 ```
 
-## nf-core/proteinfamilies 3.0.0
+## nf-core/proteinfamilies 3.0.1
 
-Give `pre/combined_decoy.faa` to proteinfamilies 3.0.0 as the `fasta` of its samplesheet (`id,fasta`),
+Give `pre/combined_decoy.faa` to proteinfamilies 3.0.1 as the `fasta` of its samplesheet (`id,fasta`),
 once per arm. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; POST needs all three.
 The three arms run the same universe with proteinfamilies' defaults, except for:
 
 ```bash
 COMMON="--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal -c conf/arms/trace.config"
 
-# 1. standard_lv1: 3.0.0 as shipped (--linclust-version 1)
-nextflow run nf-core/proteinfamilies -r 3.0.0 -profile singularity --input standard_lv1.csv --outdir standard_lv1 $COMMON
+# 1. standard_lv1: 3.0.1 as shipped (--linclust-version 1)
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_lv1.csv --outdir standard_lv1 $COMMON
 
 # 2. standard_linclust2: the MMseqs2 default (Linclust2); the config drops --linclust-version 1
-nextflow run nf-core/proteinfamilies -r 3.0.0 -profile singularity --input standard_linclust2.csv --outdir standard_linclust2 $COMMON -c conf/arms/linclust2.config
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_linclust2.csv --outdir standard_linclust2 $COMMON -c conf/arms/linclust2.config
 
 # 3. iterative: mgnifam
-nextflow run nf-core/proteinfamilies -r 3.0.0 -profile singularity --input iterative.csv --outdir iterative --family_generation_algorithm iterative $COMMON
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input iterative.csv --outdir iterative --family_generation_algorithm iterative $COMMON
 ```
 
-`conf/arms/linclust2.config` holds the six `ext.args` selectors of proteinfamilies 3.0.0 without
+`conf/arms/linclust2.config` holds the six `ext.args` selectors of proteinfamilies 3.0.1 without
 `--linclust-version 1`; check it against that pipeline's `conf/modules.config` on every release.
 Run the commands from a clone of this repository, or give the config files by full path.
 
@@ -145,13 +145,13 @@ other_tool,mgnifams,/path/to/full_msa,,,
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
 is not full family membership, and pointing at one measures something different. It can also be a
 `.tar.gz` / `.tgz` of that directory, with the files at the top level or under one top directory
-(proteinfamilies 3.0.0: `<id>_full_msas.tar.gz`). `clustering_tsv` is
+(proteinfamilies 3.0.1: `<id>_full_msas.tar.gz`). `clustering_tsv` is
 optional. When it is present, POST runs the clustering investigation, cross-checks cluster IDs, and
 uses that cross-check to detect exactly this seed-MSA misconfiguration; when absent, that process is
 skipped.
 
 `input_fasta` is optional: the uncompressed FASTA the tool consumed after its own preprocessing
-(proteinfamilies 3.0.0: `qc/<id>/<id>.faa`). Every record must be a sequence of this universe under
+(proteinfamilies 3.0.1: `qc/<id>/<id>.faa`). Every record must be a sequence of this universe under
 its universe id, and every MSA member must be in it, or the run fails. POST then reports
 `input_loss`, the curated sequences that preprocessing dropped. Take `msa_dir` and `input_fasta` from
 the same tool run: members are checked by id only, so POST cannot see a mismatch between the two.

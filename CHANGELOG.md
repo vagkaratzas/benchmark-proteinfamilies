@@ -111,7 +111,7 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   containers, `tower.yml`, `seqera` profile.
 - Tests, none in v1.0.0: 123 nf-tests, 49 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
-- `conf/arms/linclust2.config`, for benchmarking proteinfamilies 3.0.0 with MMseqs2's default
+- `conf/arms/linclust2.config`, for benchmarking proteinfamilies 3.0.1 with MMseqs2's default
   Linclust2: the six `ext.args` selectors of its `conf/modules.config` without
   `--linclust-version 1`, passed with `-c`. The README gains the commands of the three arms
   (`standard_lv1`, `standard_linclust2`, `iterative`) and the POST samplesheet row for each.
