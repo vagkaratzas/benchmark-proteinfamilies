@@ -1,33 +1,14 @@
 {
     "no input - remote database - swissprot fasta - stub": {
         "content": [
-            {
-                "0": [
-                    "uniprot_sprot.fasta:md5,ce0b6d1241fe9e99fcd15f6a93b82313"
-                ],
-                "1": [
-                    [
-                        "DOWNLOAD_SWISSPROT",
-                        "curl",
-                        "7.81.0"
-                    ]
-                ],
-                "fasta": [
-                    "uniprot_sprot.fasta:md5,ce0b6d1241fe9e99fcd15f6a93b82313"
-                ],
-                "versions_curl": [
-                    [
-                        "DOWNLOAD_SWISSPROT",
-                        "curl",
-                        "7.81.0"
-                    ]
-                ]
-            }
+            [
+                "uniprot_sprot.fasta:md5,ce0b6d1241fe9e99fcd15f6a93b82313"
+            ]
         ],
-        "timestamp": "2026-08-12T09:32:57.236917299",
+        "timestamp": "2026-12-24T17:32:17.634751762",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.6"
+            "nextflow": "26.10.7"
         }
     }
 }

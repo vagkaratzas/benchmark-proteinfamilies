@@ -65,7 +65,7 @@
                             "id": "clean",
                             "tool": "tool_clean"
                         },
-                        "sequence_coverage.txt:md5,e1f07f865351f27deb2659535eda4ade"
+                        "sequence_coverage.txt:md5,1bcc801b15dba9ce95a55b9058e7e18e"
                     ]
                 ],
                 "1": [
@@ -88,7 +88,7 @@
                             "id": "clean",
                             "tool": "tool_clean"
                         },
-                        "sequence_coverage.txt:md5,e1f07f865351f27deb2659535eda4ade"
+                        "sequence_coverage.txt:md5,1bcc801b15dba9ce95a55b9058e7e18e"
                     ]
                 ],
                 "versions_biopython": [

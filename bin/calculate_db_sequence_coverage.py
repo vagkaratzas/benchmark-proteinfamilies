@@ -3,6 +3,9 @@
 
 The denominator is the curated originals actually present in the universe (from the registry), not
 the size of the source database -- PRE only sampled part of it.
+
+`input_loss` counts the originals missing from the FASTA the tool consumed: sequences its
+preprocessing dropped, so no family generation could recover them. Empty without `--input_fasta`.
 """
 
 import argparse
@@ -13,6 +16,7 @@ from pathlib import Path
 from benchmark_ids import load_registry
 from post_common import (
     family_files_from_metadata,
+    read_sequence_hashes,
     resolve_records,
     verify_universe_checksum,
 )
@@ -29,7 +33,7 @@ def load_original_hits(original_counts_file):
     return found
 
 
-def compute_match_stats(metadata, msa_root, found_proteins, registry):
+def compute_match_stats(metadata, msa_root, found_proteins, registry, input_ids=None):
     db_to_members = defaultdict(set)
     for db, family, path, _row in family_files_from_metadata(msa_root, metadata):
         members, _frags, _unmapped, _ambiguous, _n_raw = resolve_records(
@@ -52,6 +56,9 @@ def compute_match_stats(metadata, msa_root, found_proteins, registry):
                 "match_percentage": f"{percentage:.1f}",
                 "matched": matched_count,
                 "total": total_count,
+                "input_loss": ""
+                if input_ids is None
+                else len(total_unique - input_ids),
             }
         )
     return rows
@@ -70,6 +77,9 @@ def parse_args():
         required=True,
         help="Root directory containing sampled FASTA subfolders by DB layer",
     )
+    parser.add_argument(
+        "--input_fasta", default=None, help="Optional FASTA the tool consumed."
+    )
     parser.add_argument("--id_registry", required=True)
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
@@ -86,7 +96,12 @@ def main():
     )
     registry = load_registry(args.id_registry, args.pre_universe_fasta)
     found_proteins = load_original_hits(args.original_counts)
-    rows = compute_match_stats(args.metadata, args.msa_root, found_proteins, registry)
+    input_ids = (
+        set(read_sequence_hashes(args.input_fasta)) if args.input_fasta else None
+    )
+    rows = compute_match_stats(
+        args.metadata, args.msa_root, found_proteins, registry, input_ids
+    )
 
     with Path(args.output).open("w", newline="") as out:
         writer = csv.DictWriter(
@@ -99,6 +114,7 @@ def main():
                 "match_percentage",
                 "matched",
                 "total",
+                "input_loss",
             ],
             delimiter="\t",
         )

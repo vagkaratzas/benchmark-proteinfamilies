@@ -1,37 +1,16 @@
 {
     "no input - remote database - panther family fasta - stub": {
         "content": [
-            {
-                "0": [
-                    [
-                        "PTHR00001.fasta:md5,7a36274e92393119ad1361880a255ebe"
-                    ]
-                ],
-                "1": [
-                    [
-                        "DOWNLOAD_PANTHER",
-                        "curl",
-                        "7.81.0"
-                    ]
-                ],
-                "alignments": [
-                    [
-                        "PTHR00001.fasta:md5,7a36274e92393119ad1361880a255ebe"
-                    ]
-                ],
-                "versions_curl": [
-                    [
-                        "DOWNLOAD_PANTHER",
-                        "curl",
-                        "7.81.0"
-                    ]
+            [
+                [
+                    "PTHR00001.fasta:md5,7a36274e92393119ad1361880a255ebe"
                 ]
-            }
+            ]
         ],
-        "timestamp": "2026-08-12T09:32:46.187577852",
+        "timestamp": "2026-12-24T17:31:42.405793321",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.6"
+            "nextflow": "26.10.7"
         }
     }
 }

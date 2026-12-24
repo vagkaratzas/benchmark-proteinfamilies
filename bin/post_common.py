@@ -15,7 +15,7 @@ import hashlib
 import sys
 from pathlib import Path
 
-from benchmark_ids import resolve
+from benchmark_ids import resolve, sha1_of
 
 
 # POST is tool-agnostic, so it cannot assume an output extension. This list is the union of what
@@ -29,10 +29,13 @@ KNOWN_ALIGNMENT_EXTENSIONS = (
     ".clipkit",
     ".fasta",
     ".faa",
+    ".fas",
     ".afa",
     ".aln",
     ".sto",
 )
+
+LOW_COVERAGE_WARNING_FRACTION = 0.1
 
 
 def open_text(path):
@@ -122,6 +125,23 @@ def verify_universe_checksum(universe_fasta, checksum_file):
             f"but {checksum_file} contains {expected}"
         )
     return observed
+
+
+def read_sequence_hashes(fasta):
+    """{id: seq_sha1} of a FASTA; aborts on a repeated id."""
+    from Bio import SeqIO
+
+    hashes = {}
+    with open_text(fasta) as handle:
+        for record in SeqIO.parse(handle, "fasta"):
+            if record.id in hashes:
+                raise SystemExit(f"Repeated id in {fasta}: {record.id}")
+            hashes[record.id] = sha1_of(str(record.seq))
+    return hashes
+
+
+def examples(ids):
+    return ", ".join(sorted(ids)[:5])
 
 
 def read_metadata_rows(metadata_file):
@@ -243,3 +263,47 @@ def write_rejected(path, rows):
         )
         writer.writeheader()
         writer.writerows(rows)
+
+
+def id_fractions(n_raw, members, unmapped, ambiguous, registry):
+    universe_size = len(registry.rows)
+    return (
+        len(unmapped) / n_raw if n_raw else 0.0,
+        len(ambiguous) / n_raw if n_raw else 0.0,
+        len(members) / universe_size if universe_size else 0.0,
+    )
+
+
+def warn_and_gate(args, unmapped_fraction, ambiguous_fraction, universe_coverage):
+    # Fail the run rather than report. An unresolved ID does not raise on its own -- it just
+    # quietly shrinks a set and drags the score toward zero, which is indistinguishable from a tool
+    # that genuinely reconstructed nothing. These two gates are what turn that silence into an error.
+    if unmapped_fraction > args.max_unmapped_fraction:
+        raise SystemExit(
+            f"unmapped_fraction {unmapped_fraction:.6f} exceeds "
+            f"max_unmapped_fraction {args.max_unmapped_fraction:.6f}"
+        )
+    if ambiguous_fraction > args.max_ambiguous_fraction:
+        raise SystemExit(
+            f"ambiguous_fraction {ambiguous_fraction:.6f} exceeds "
+            f"max_ambiguous_fraction {args.max_ambiguous_fraction:.6f}"
+        )
+
+    if unmapped_fraction:
+        print(f"Warning: unmapped_fraction={unmapped_fraction:.6f}", file=sys.stderr)
+    if ambiguous_fraction:
+        print(f"Warning: ambiguous_fraction={ambiguous_fraction:.6f}", file=sys.stderr)
+    if universe_coverage < LOW_COVERAGE_WARNING_FRACTION:
+        print(
+            f"Warning: universe_coverage={universe_coverage:.6f} is low; "
+            "confirm msa_dir points at full-family MSAs, not seed MSAs",
+            file=sys.stderr,
+        )
+    if (
+        args.min_universe_coverage is not None
+        and universe_coverage < args.min_universe_coverage
+    ):
+        raise SystemExit(
+            f"universe_coverage {universe_coverage:.6f} is below "
+            f"min_universe_coverage {args.min_universe_coverage:.6f}"
+        )

@@ -9,7 +9,7 @@
                     "combined_decoy.faa:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "2": [
-                    "id_registry.tsv:md5,20139359582faa6a0e90d67c43ec4c88"
+                    "id_registry.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "3": [
                     "universe.sha256:md5,d41d8cd98f00b204e9800998ecf8427e"
@@ -35,7 +35,7 @@
                     "combined_decoy_log.txt:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "registry": [
-                    "id_registry.tsv:md5,20139359582faa6a0e90d67c43ec4c88"
+                    "id_registry.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
                 ],
                 "universe_sha256": [
                     "universe.sha256:md5,d41d8cd98f00b204e9800998ecf8427e"
@@ -56,22 +56,22 @@
                 ]
             }
         ],
-        "timestamp": "2026-07-11T09:20:27.651568726",
+        "timestamp": "2026-12-18T13:49:30.283130319",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.4"
+            "nextflow": "26.10.7"
         }
     },
     "universe_fixture - curated families and decoys - benchmark universe": {
         "content": [
             [
-                "combined_decoy.faa:md5,ce7d62434b4231575b897a3897de69c3"
+                "combined_decoy.faa:md5,292e412a15dac3900d4539fe20a675cf"
             ],
             [
-                "id_registry.tsv:md5,20139359582faa6a0e90d67c43ec4c88"
+                "id_registry.tsv:md5,b9664f21697ec20cc53af70c42770d12"
             ],
             [
-                "universe.sha256:md5,4b7c086bed35dbf79e9db48521942100"
+                "universe.sha256:md5,0f6715efd7b2032372ec3a5e14528b79"
             ],
             {
                 "versions_biopython": [
@@ -90,10 +90,10 @@
                 ]
             }
         ],
-        "timestamp": "2026-07-11T09:20:20.649123799",
+        "timestamp": "2026-12-17T10:26:12.608064289",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.4"
+            "nextflow": "26.10.7"
         }
     }
 }

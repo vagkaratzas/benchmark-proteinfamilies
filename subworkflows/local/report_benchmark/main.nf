@@ -17,6 +17,7 @@ workflow REPORT_BENCHMARK {
     metrics          // per-sample family metrics
     summary          // per-sample split/merge summary
     coverage         // per-sample db-layer sequence coverage
+    runtime          // per-sample runtime.tsv
     score_mqc        // MultiQC files produced during scoring
     metadata         // PRE sampled_metadata.csv
     sampled_fasta    // PRE sampled_fasta/
@@ -58,6 +59,7 @@ workflow REPORT_BENCHMARK {
         metrics.map   { _meta, file -> file }.collect(),
         summary.map   { _meta, file -> file }.collect(),
         coverage.map  { _meta, file -> file }.collect(),
+        runtime.map   { _meta, file -> file }.collect(),
         benchmark_ids,
         post_common
     )

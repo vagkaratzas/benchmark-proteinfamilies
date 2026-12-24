@@ -14,7 +14,26 @@ nextflow_process {
         then {
             assertAll(
                 { assert process.success },
-                { assert snapshot(process.out).match() }
+                { assert snapshot(process.out.get("fasta")).match() }
+            )
+        }
+
+    }
+
+    // Real run: the link is a file:// fixture, so nothing leaves the machine.
+    test("swissprot - fixture link - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/downloads"
+            params {
+                swissprot_latest_link = dir + "/uniprot_sprot.fasta.gz"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.fasta[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } }
             )
         }
 

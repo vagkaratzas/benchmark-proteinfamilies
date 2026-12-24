@@ -11,7 +11,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id:'clean', tool:'tool_clean' ],
-                    file(params.fixture_dir + "/post/sequence_original_counts.txt", checkIfExists: true)
+                    file(params.fixture_dir + "/post/sequence_original_counts.txt", checkIfExists: true),
+                    []
                 ]
                 input[1] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
                 input[2] = file(params.fixture_dir + "/universe/sampled_fasta", checkIfExists: true)
@@ -42,7 +43,8 @@ nextflow_process {
                 """
                 input[0] = [
                     [ id:'clean', tool:'tool_clean' ],
-                    file(params.fixture_dir + "/post/sequence_original_counts.txt", checkIfExists: true)
+                    file(params.fixture_dir + "/post/sequence_original_counts.txt", checkIfExists: true),
+                    []
                 ]
                 input[1] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
                 input[2] = file(params.fixture_dir + "/universe/sampled_fasta", checkIfExists: true)

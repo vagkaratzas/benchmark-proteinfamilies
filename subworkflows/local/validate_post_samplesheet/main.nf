@@ -1,8 +1,15 @@
+// Nextflow stages inputs with an unescaped `ln`, so the shell would expand these in a path and could
+// stage another file: arm[1].tar.gz becomes arm1.tar.gz. `glob: false` alone does not prevent it.
+def shellWouldExpand(path) {
+    return '$*?[]{}\\'.toList().any { character -> path.toString().contains(character) }
+}
+
 //
-// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv
+// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv,input_fasta,trace
 //
-// Emits one [ meta, msa_dir, clustering_tsv ] tuple per row. `clustering_tsv` is optional and
-// arrives as `[]` when absent, which is how a Nextflow `path` input models "no file".
+// Emits one [ meta, msa_dir, clustering_tsv, input_fasta, trace ] tuple per row. `msa_dir` is a directory
+// of MSAs or a .tar.gz / .tgz of them. `clustering_tsv`, `input_fasta` (the FASTA the tool consumed) and `trace` (its Nextflow
+// trace file) are optional and arrive as `[]` when absent, which is how a Nextflow `path` input models "no file".
 //
 // Every check here fails the whole run rather than dropping the offending row. A silently skipped
 // row would produce a benchmark report that simply omits a tool, which reads as a legitimate
@@ -18,18 +25,37 @@ workflow VALIDATE_POST_SAMPLESHEET {
     samplesheet
 
     emit:
-    channel.fromPath(samplesheet, checkIfExists: true)
-        .splitCsv(header: true)
-        // `.collect()` gathers every row before validating, so `seen` can span the whole
-        // samplesheet: duplicate detection is impossible if rows are checked one at a time.
-        .collect()
-        .flatMap { rows ->
+    channel.fromPath(samplesheet, glob: false, checkIfExists: true)
+        // The whole samplesheet at once, so `seen` can span it: duplicate detection is impossible if
+        // rows are checked one at a time.
+        .flatMap { sheet ->
+            def rows = sheet.splitCsv(header: true, quote: '"')
+            if (!rows) {
+                error "POST samplesheet has no rows: ${sheet}"
+            }
+            // Of two columns with one name only the last would be read.
+            def columns = sheet.splitCsv(limit: 1, quote: '"')[0]
+            if (columns.toSet().size() < columns.size()) {
+                error "POST samplesheet has two columns of one name: ${columns.join(',')}"
+            }
+            // An unknown column, or a field past the last column, would be dropped without a word.
+            def unknown = columns - ['sample', 'tool', 'msa_dir', 'clustering_tsv', 'input_fasta', 'trace']
+            if (unknown) {
+                error "POST samplesheet has unknown columns: ${unknown.join(',')}"
+            }
+            sheet.splitCsv(quote: '"').eachWithIndex { fields, index ->
+                if (fields.size() > columns.size()) {
+                    error "POST samplesheet line ${index + 1} has ${fields.size()} fields for ${columns.size()} columns"
+                }
+            }
             def seen = [] as Set
             rows.collect { row ->
                 def sample = row.sample?.toString()?.trim()
                 def tool = row.tool?.toString()?.trim()
                 def msa_dir = row.msa_dir?.toString()?.trim()
                 def clustering_tsv = row.clustering_tsv?.toString()?.trim()
+                def input_fasta = row.input_fasta?.toString()?.trim()
+                def trace_file = row.trace?.toString()?.trim()
 
                 if (!sample) {
                     error "POST samplesheet row is missing required sample"
@@ -48,13 +74,45 @@ workflow VALIDATE_POST_SAMPLESHEET {
                     error "POST samplesheet row ${sample} is missing required msa_dir"
                 }
 
+                // Both name publish folders and reach shell scripts.
+                [sample: sample, tool: tool].each { column, value ->
+                    if (!(value ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) {
+                        error "POST samplesheet ${column} '${value}' must start with a letter or digit and hold only letters, digits and _ . -"
+                    }
+                }
+
+                def msas = file(msa_dir, glob: false, checkIfExists: true)
+                def clustering = clustering_tsv ? file(clustering_tsv, glob: false, checkIfExists: true) : []
+                def consumed = input_fasta ? file(input_fasta, glob: false, checkIfExists: true) : []
+                def trace = trace_file ? file(trace_file, glob: false, checkIfExists: true) : []
+                [msa_dir: msas, clustering_tsv: clustering, input_fasta: consumed, trace: trace].each { column, path ->
+                    if (path && shellWouldExpand(path)) {
+                        error "POST samplesheet row ${sample}: the full path of ${column} must not contain any of \$ * ? [ ] { } \\ : ${path}"
+                    }
+                }
+                if (!msas.isDirectory() && !(msas.isFile() && msas.name ==~ /.+\.(tar\.gz|tgz)/)) {
+                    error "POST samplesheet row ${sample}: msa_dir must be a directory or a .tar.gz / .tgz file: ${msa_dir}"
+                }
+                if (clustering && !clustering.isFile()) {
+                    error "POST samplesheet row ${sample}: clustering_tsv must be a file: ${clustering_tsv}"
+                }
+                if (consumed && !consumed.isFile()) {
+                    error "POST samplesheet row ${sample}: input_fasta must be a file: ${input_fasta}"
+                }
+
+                if (trace && !trace.isFile()) {
+                    error "POST samplesheet row ${sample}: trace must be a file: ${trace_file}"
+                }
+
                 tuple(
                     // `has_clustering` rides in the meta map so conf/modules.config can gate
                     // INVESTIGATE_MATCHED_ORIGINALS on it with `ext.when`, keeping the branch out
                     // of the workflow body.
                     [id: sample, tool: tool, has_clustering: clustering_tsv ? true : false],
-                    file(msa_dir, checkIfExists: true),
-                    clustering_tsv ? file(clustering_tsv, checkIfExists: true) : []
+                    msas,
+                    clustering,
+                    consumed,
+                    trace
                 )
             }
         }

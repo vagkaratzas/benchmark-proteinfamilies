@@ -16,7 +16,7 @@ process MULTIQC {
 
     output:
     tuple val(meta), path("multiqc_report.html"), emit: report
-    tuple val(meta), path("multiqc_data")       , emit: data
+    tuple val(meta), path("multiqc_report_data"), emit: data
     tuple val(meta), path("versions.yml")       , emit: versions
     tuple val("${task.process}"), val('multiqc'), eval("multiqc --version | sed 's/multiqc, version //'"), emit: versions_multiqc, topic: versions
 
@@ -41,7 +41,7 @@ process MULTIQC {
 
     stub:
     """
-    mkdir -p multiqc_data
+    mkdir -p multiqc_report_data
     touch multiqc_report.html
     cat <<-END_VERSIONS > versions.yml
     "${task.process}":

@@ -8,7 +8,7 @@ process CALCULATE_FAMILY_METRICS {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    tuple val(meta), path(msa_dir), path(clustering_tsv)
+    tuple val(meta), path(msa_dir), path(clustering_tsv, stageAs: 'clustering.tsv')
     path sampled_fasta
     path metadata
     path id_registry

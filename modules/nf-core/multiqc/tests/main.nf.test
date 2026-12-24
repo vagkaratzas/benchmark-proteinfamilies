@@ -1,0 +1,30 @@
+nextflow_process {
+
+    name "Test Process MULTIQC"
+    script "../main.nf"
+    process "MULTIQC"
+
+    // Runs the real tool: it names its data folder after the report file, which a stub cannot show.
+    test("real run - report and data folder") {
+
+        when {
+            process {
+                """
+                input[0] = [ id:'comparison' ]
+                input[1] = file(params.fixture_dir + "/multiqc/split_merge_summary_mqc.csv", checkIfExists: true)
+                input[2] = file("\${projectDir}/assets/multiqc_config.yml", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert path(process.out.report[0][1]).exists() },
+                { assert path(process.out.data[0][1]).toFile().isDirectory() }
+            )
+        }
+
+    }
+
+}

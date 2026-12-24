@@ -26,6 +26,8 @@ build/
 develop-eggs/
 dist/
 downloads/
+# The archives -profile test_pre_download fetches.
+!assets/fixtures/downloads/
 eggs/
 .eggs/
 lib/

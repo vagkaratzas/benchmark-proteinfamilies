@@ -1,0 +1,5 @@
+# registry_version=2
+# seed=1
+universe_id	source_id	parent_id	source_type	db_layer	family	coords	ungapped_len	seq_sha1
+bm0000001	sp_P22222_FAM_HUMAN	sp_P22222_FAM_HUMAN	family	pfam	PF00001	-	7	bb4caa298ddcdb17cbc5d42892430c1bcb7ae7da
+bm0000002	famB_seq	famB_seq	family	pfam	PF00001	-	7	e24d54bcf8f4a06f99e828833e37102437667a60

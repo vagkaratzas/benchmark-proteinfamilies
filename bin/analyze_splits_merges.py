@@ -19,6 +19,16 @@ Both contribution checks compare against the union of all other associated
 families, not against previous rows, making the result independent of input
 file order. All sets are keyed on universe_id.
 
+Overlap between generated families is counted over all of them, decoys included, without an
+original family:
+
+n_high_overlap_generated_pairs = pairs of generated families with a member Jaccard >=
+original_overlap_jaccard_threshold.
+multi_family_fraction = members of >=2 generated families / members of any generated family.
+
+The F1 scores take the best generated family per original, so near-copies of one family cost
+nothing there; these two show them.
+
 Why the two rules are shaped this way:
 
 - Union-based, not greedy. A greedy left-to-right rule ("does this G add anything the *previous*
@@ -40,7 +50,7 @@ This is the metric Jaccard cannot provide: Jaccard is symmetric and one-to-one, 
 import argparse
 import csv
 import itertools
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from benchmark_ids import load_registry
@@ -68,6 +78,8 @@ SUMMARY_FIELDS = [
     "n_cross_db_matches",
     "n_merges_excl_overlapping_originals",
     "n_high_overlap_original_pairs",
+    "n_high_overlap_generated_pairs",
+    "multi_family_fraction",
 ]
 
 OVERLAP_FIELDS = [
@@ -272,6 +284,27 @@ def original_overlap_rows(originals, sample, tool, universe_sha256, threshold):
     return rows, high_overlap_pairs
 
 
+def generated_overlap(generated, threshold):
+    """(pairs of generated families at Jaccard >= threshold, share of members in >=2 families)."""
+    families_of = defaultdict(list)
+    for index, family in enumerate(generated):
+        for member in family["members"]:
+            families_of[member].append(index)
+
+    # Only pairs that share a member are visited: families x families is too many for a large run.
+    shared = Counter()
+    for indices in families_of.values():
+        shared.update(itertools.combinations(indices, 2))
+
+    sizes = [len(family["members"]) for family in generated]
+    n_pairs = sum(
+        size / (sizes[left] + sizes[right] - size) >= threshold
+        for (left, right), size in shared.items()
+    )
+    n_multi = sum(len(indices) > 1 for indices in families_of.values())
+    return n_pairs, n_multi / len(families_of) if families_of else 0.0
+
+
 def has_high_overlap(contributors, high_overlap_pairs):
     originals = [(edge["db_layer"], edge["original"]) for edge in contributors]
     for left, right in itertools.combinations(originals, 2):
@@ -359,6 +392,10 @@ def summarize(
         1 for edge in all_associations if len(generated_layers[edge["generated"]]) > 1
     )
 
+    n_generated_pairs, multi_family_fraction = generated_overlap(
+        generated, original_overlap_jaccard_threshold
+    )
+
     return {
         "sample": sample,
         "tool": tool,
@@ -376,6 +413,8 @@ def summarize(
         "n_cross_db_matches": n_cross_db_matches,
         "n_merges_excl_overlapping_originals": (n_merges_excl_overlapping_originals),
         "n_high_overlap_original_pairs": len(high_overlap_pairs),
+        "n_high_overlap_generated_pairs": n_generated_pairs,
+        "multi_family_fraction": f"{multi_family_fraction:.6f}",
     }
 
 

@@ -48,18 +48,38 @@ mgnifams sequences, leaving Jaccard at 0.0 against every family — reported as 
 PRE therefore writes `id_registry.tsv`:
 
 ```
-universe_id  parent_id  source_type  db_layer  family  coords  ungapped_len  seq_sha1
+# registry_version=2
+universe_id  source_id  parent_id  source_type  db_layer  family  coords  ungapped_len  seq_sha1
 ```
 
+The registry header also records `# seed=<n>` (PRE draws one when `--seed` is unset, so every run can
+be replayed) and `# references_sha256=<hex>`: sha256 over one `<path>\t<sha256>` line per file,
+sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and every file of
+`sampled_fasta/` (as `sampled_fasta/<relative path>`); see `references_digest` in
+`prepare_benchmark_fasta.py`.
+
 - `universe_id` — the exact header in `combined_decoy.faa` (what tools were fed). **This is the
-  comparison key for every metric.**
+  comparison key for every metric.** Opaque, `bm<7 digits>`: families numbered in sorted
+  `(db_layer, family, source_id)` order, then decoys in sorted `source_id` order. Tools read a
+  trailing `/<start>-<end>` as a slice and name hits in the parent's coordinates (proteinfamilies
+  3.0.0: `X/10-200` hit on 3-180 becomes `X/12-189`), and older ones rewrite `/` to `_`, so a source id
+  in the universe could come back looking like another record's; an opaque id has no suffix to read. Opaque ids repeat across PRE
+  runs, so ids alone never show which universe a file belongs to: `VERIFY_UNIVERSE` compares the
+  registry with the universe FASTA by `seq_sha1` and with the sampled references by digest, and the
+  optional `input_fasta` column ties a tool run to the universe by sequence.
+- `source_id` — the cleaned source header (`.|=` -> `_`). Two records whose cleaned ids collide
+  share one `universe_id` only if their ungapped sequences are equal; otherwise PRE fails.
+  "Ungapped" drops `-` and `.` only and ignores case: lowercase letters are real residues. The rule
+  (`ungap`) is copied in three scripts; `tests/test_ungap.py` keeps the copies equal.
 - `parent_id` — protein accession. **Reporting only. Never a scoring key** — collapsing to the
   protein merges two unrelated curated domains of the same protein across families and inflates
   scores.
 - `source_type ∈ {family, decoy}` — authoritative. Decoys are never inferred from ID shape.
 
 `bin/benchmark_ids.py` resolves an observed ID via a **forward alias index** built from registry
-rows, plus an unordered coordinate lattice; when several candidates survive it disambiguates on the
+rows (exact ids only for a version 2 registry: a source accession may equal another row's opaque id;
+legacy registries, without the version line, also get `parent_id` aliases), plus an unordered
+coordinate lattice; when several candidates survive it disambiguates on the
 observed **sequence** (`seq_sha1`, then substring containment). Ambiguity is a first-class status,
 never resolved arbitrarily.
 
@@ -68,8 +88,9 @@ other form), while `benchmark_ids.py` keeps both `/start-end` and `_start_end` w
 output. **PRE records truth; POST resolves drift.** Do not "unify" them.
 
 The failure mode is silence, so POST fails loudly: `unmapped_fraction` / `ambiguous_fraction` gates,
-full `unmapped.tsv` / `ambiguous.tsv` per run, and a `universe.sha256` check recorded in every result
-table so a samplesheet cannot be scored against a different universe than it was built from.
+full `unmapped.tsv` / `ambiguous.tsv` per run, and `universe.sha256`, checked and recorded in every
+result table. The checksum covers the PRE files only: that a _tool run_ used this universe shows from
+`input_fasta` alone, since ids repeat across universes and the unmapped gate does not see it.
 
 **Measured, on real tool output** (registries built from the exact FASTA each pipeline consumed —
 this needs no curated databases and is reproducible today):
@@ -165,20 +186,24 @@ and `pipeline_completion`.
   emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then generates decoys via DIAMOND
   BLASTP against SwissProt and emits `combined_decoy.faa` + `universe.sha256`.
 - **`workflows/post.nf`** — samplesheet-driven, one `meta` map per row, per-`${meta.id}` publishDir.
+  `VERIFY_UNIVERSE` runs once and scoring takes the registry from it, so no row is scored before it
+  passes. `PREPARE_RUN` then turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
+  applies the ID gates; every scoring module reads that, so a rejected row publishes no score file.
   Jaccard, per-family P/R/F1, split/merge topology, decoy recruitment, coverage, scorecard,
   cross-run comparison, MultiQC.
 
 ### Layout
 
-- `modules/local/` — 27 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
+- `modules/local/` — 30 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
   `tag`, a `label` and a `stub:` block. `modules/nf-core/` — DIAMOND (`makedb`, `blastp`), MultiQC.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 23 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs.
+- `bin/` — 26 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+  `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 6 Python test files (10 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 16 Python test files (71 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -204,6 +229,11 @@ There is no `versions.yml` and no collector process.
 - **`conf/base.config` holds production resource tiers.** Never lower a tier to make a test schedule;
   cap the test with `resourceLimits` in the profile.
 - Never pass an empty `--outdir`: Nextflow publishes into a directory literally named `true`.
+- **Nextflow stages inputs with an unescaped `ln`**, so the shell expands `$ * ? [ ] { }` in a user's
+  path even after `file(..., glob: false)`: `arm[1].tar.gz` beside `arm1.tar.gz` silently staged
+  `arm1.tar.gz` (26.10.7). `validate_post_samplesheet` rejects such paths; `stageAs` does not help.
+- **Call `error` in the channel closure, not in a function it calls**: from a function the user sees
+  only `Unexpected error [InvocationTargetException]`.
 - **Never run `nextflow lint -format`.** The formatter deletes comments that sit inside a process
   `input:` / `output:` block — measured: 187 comment lines in, 163 out, `-harshil-alignment` or not.
   That is precisely where the modules explain their non-obvious emits (e.g. why the `DOWNLOAD_*`
@@ -218,7 +248,7 @@ There is no `versions.yml` and no collector process.
   it against a bare `boolean` before the workflow's own coercion ever runs. Only the bare-flag form
   `--skip_pfam` survives a boolean-only schema.
 - **Alignment format is sniffed, never inferred from the extension.** Observed in the wild:
-  `.clipkit` (FASTA-formatted), `.aln`, `.fas.gz`, `.sto`, `.sto.gz`, `.faa`, `.fasta`, `.afa`.
+  `.clipkit` (FASTA-formatted), `.aln`, `.fas`, `.fas.gz`, `.sto`, `.sto.gz`, `.faa`, `.fasta`, `.afa`.
   Detect Stockholm vs FASTA from the first non-blank line (`# STOCKHOLM` vs `>`); fall back to the
   extension only when sniffing is inconclusive. `.clipkit` says nothing about format.
 - **Match families to files by exact mapping from the metadata CSV, never by prefix** — `PF1`
@@ -247,13 +277,26 @@ never conflate them.
 ## POST samplesheet
 
 ```
-sample,tool,msa_dir,clustering_tsv
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace
 ```
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
-directory, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
+directory, or a `.tar.gz` / `.tgz` of it, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
 cross-checks MSA completeness, and `INVESTIGATE_MATCHED_ORIGINALS` is gated on it declaratively via
 `ext.when = { meta.has_clustering }` in `conf/modules.config` — not by an `if` in the workflow.
+
+`input_fasta` is optional: the FASTA the tool consumed. `PREPARE_RUN` checks its records against the
+registry by sequence and the MSA members against it by id only, since tools trim and realign.
+`CALCULATE_DB_SEQUENCE_COVERAGE` reports the originals absent from it as `input_loss`.
+
+`trace` is optional: the Nextflow trace of the tool run, written with `conf/arms/trace.config`.
+`CALCULATE_RUNTIME` (after `PREPARE_RUN`, so a rejected run publishes none) writes `runtime.tsv`, one
+row per sample, empty cells without a trace; `compare_benchmark_runs.py` left-joins them by `sample`.
+Wall time is the latest `complete` minus the earliest `submit` over tasks that are not `CACHED`
+(a cached row repeats the timestamps of the run that made it); the trace config writes both as
+epoch milliseconds (`submit:num`), so a time zone or daylight-saving change cannot skew it. They are
+host clock times: a task that completes before its submit (clock set back), or one without a completion
+time, leaves wall time empty. A clock set back between two tasks cannot be seen.
 
 `hmm_dir` and `generated_fasta_dir` were deliberately removed: nothing consumed the former, and the
 latter was redundant with `msa_dir` and silently broken (it filtered on `.fasta.gz` while both
@@ -271,6 +314,10 @@ into five from one that merges five into one. Therefore:
   `db_layer`**, because curated families overlap across databases — a Pfam/PANTHER pair is database
   redundancy, not a merge. An original-overlap baseline separates tool-caused merges from
   curation-caused ones.
+- **Overlap between generated families** (`n_high_overlap_generated_pairs`, `multi_family_fraction`),
+  over all of them, decoys included. F1 takes the best family per original, so near-copies cost
+  nothing there. Reported beside the composite, not in it: the composite's weights are not validated
+  yet.
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
 
@@ -279,15 +326,21 @@ into five from one that merges five into one. Therefore:
 NCBIFAM has two family ID formats (`TIGRxxxxx`, `NFxxxxxx`) **and** two alignment formats. Its `.SEED`
 files are Stockholm _or_ FASTA, and its family id is derived with `fname.split(".")[0]`, **not**
 `splitext` — so `NF000001.1.SEED` must yield `NF000001`. The other three databases use `splitext`.
-`bin/extract_db_metadata.py` preserves this; `tests/test_extract_db_metadata.py` pins it.
+`bin/extract_db_metadata.py` preserves this; `tests/test_extract_db_metadata.py` pins it. Two
+versions of one family (`NF000001.1.SEED`, `NF000001.2.SEED`) share the key, so PRE fails naming
+both. `prepare_benchmark_fasta.py` mirrors the same rule table, so the file counted is the file
+extracted.
 
 ## Testing
+
+CI runs only the self-check, the Python tests (pipeline tests skipped) and `nextflow lint`. nf-tests
+run locally only: run the ones a change touches, and the workflow tests before a release.
 
 ```bash
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 51 nf-tests: 2 per local module (real + stub) plus the 3 workflow stubs.
+# 130 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.
@@ -295,6 +348,11 @@ export NXF_SINGULARITY_CACHEDIR=<your path>
 nf-test test --profile +singularity
 
 nextflow lint .                                     # check only -- never -format, see above
+
+# opt-in: runs PRE six times through the CLI to check that a recorded seed replays the universe
+BENCHMARK_RUN_PIPELINE_TESTS=1 python3 -m unittest tests.test_seed_replay
+# opt-in: runs POST seven times to check its CLI options and that -resume repeats the input checks
+BENCHMARK_RUN_PIPELINE_TESTS=1 python3 -m unittest tests.test_post_cli
 ```
 
 **Snapshots pin tool versions, so they are environment-sensitive.** Many module snapshots currently
@@ -333,11 +391,12 @@ python3 -m http.server -d docs 8080   # then open http://localhost:8080/
 
 ## Open risks
 
-1. **The six `DOWNLOAD_*` remote URLs have never been fetched.** `-profile test_pre_download`
+1. **The six `DOWNLOAD_*` remote URLs have never been fetched in a run.** `-profile test_pre_download`
    exercises the modules end to end — curl, tar, gunzip, `split_pfam_seed.py`, the non-empty
-   assertions — but only against local `file://` fixture archives, so the real endpoints remain
-   unproven. HAMAP's `.../hamap/old/hamap_alignments.tar.gz` looks wrong and should be confirmed
-   against the provider before release.
+   assertions — but only against local `file://` fixture archives. A header request (redirects
+   limited to https) on 2026-12-18 gave 200 for six links and 404 for HAMAP's
+   `.../hamap/old/hamap_alignments.tar.gz`; the provider's FTP no longer holds an alignment archive,
+   so `skip_hamap` defaults to `true` and HAMAP needs `--hamap_db`. PANTHER moved to 20.0.
 2. **The download modules ship without a SHA-pinned container.** They declare conda +
    `environment.yml` (curl, plus python for Pfam), but no digest could be resolved or verified
    offline, and an invented one fails at runtime rather than at review. Under `-profile

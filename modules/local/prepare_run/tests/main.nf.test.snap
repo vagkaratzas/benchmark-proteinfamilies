@@ -1,0 +1,189 @@
+{
+    "universe_fixture - tool msa dir - flat msas - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "clean",
+                            "tool": "tool_clean"
+                        },
+                        [
+                            "family_1.faa:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        "PREPARE_RUN",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "2": [
+                    [
+                        "PREPARE_RUN",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "msas": [
+                    [
+                        {
+                            "id": "clean",
+                            "tool": "tool_clean"
+                        },
+                        [
+                            "family_1.faa:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        ]
+                    ]
+                ],
+                "versions_biopython": [
+                    [
+                        "PREPARE_RUN",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "PREPARE_RUN",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-19T10:50:46.876987263",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "universe_fixture - tool msa dir - flat msas": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "clean",
+                            "tool": "tool_clean"
+                        },
+                        [
+                            "family_1.faa:md5,ab0fb42fe23fa88e8084dc613c8bf10b",
+                            "family_2.faa:md5,878e6581c544510b0ba7375dcc9b4483"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        "PREPARE_RUN",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "2": [
+                    [
+                        "PREPARE_RUN",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "msas": [
+                    [
+                        {
+                            "id": "clean",
+                            "tool": "tool_clean"
+                        },
+                        [
+                            "family_1.faa:md5,ab0fb42fe23fa88e8084dc613c8bf10b",
+                            "family_2.faa:md5,878e6581c544510b0ba7375dcc9b4483"
+                        ]
+                    ]
+                ],
+                "versions_biopython": [
+                    [
+                        "PREPARE_RUN",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "PREPARE_RUN",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-19T10:50:16.481053731",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "universe_fixture - wrapped tool msa archive - flat msas": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "clean",
+                            "tool": "tool_clean"
+                        },
+                        [
+                            "family_1.faa:md5,ab0fb42fe23fa88e8084dc613c8bf10b",
+                            "family_2.faa:md5,878e6581c544510b0ba7375dcc9b4483"
+                        ]
+                    ]
+                ],
+                "1": [
+                    [
+                        "PREPARE_RUN",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "2": [
+                    [
+                        "PREPARE_RUN",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "msas": [
+                    [
+                        {
+                            "id": "clean",
+                            "tool": "tool_clean"
+                        },
+                        [
+                            "family_1.faa:md5,ab0fb42fe23fa88e8084dc613c8bf10b",
+                            "family_2.faa:md5,878e6581c544510b0ba7375dcc9b4483"
+                        ]
+                    ]
+                ],
+                "versions_biopython": [
+                    [
+                        "PREPARE_RUN",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "PREPARE_RUN",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-19T10:50:26.454575148",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

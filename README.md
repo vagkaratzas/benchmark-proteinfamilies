@@ -15,7 +15,7 @@ Protein-family tools do not round-trip sequence IDs: mgnifams emits `1814953751/
 proteinfamilies emits `2632373804_177_299/1-122`, curated originals are keyed `Q9X1J3/1-250`. PRE
 therefore records identity at construction time in `id_registry.tsv`, and POST resolves every
 observed ID through it instead of guessing. Keep those three PRE files together — POST needs all of
-them, and it refuses to score a tool run against a universe it was not built from.
+them, and it checks that they belong together.
 
 Requires Nextflow >= 24.04.2. A container or conda profile is required alongside any executor profile.
 
@@ -35,13 +35,16 @@ along with unrelated sequences from UniProt-SwissProt.
 A configuration file can provide the following paths:
 
 ```
-interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
-interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
-hamap_db              = '/path/to/hamap/hamap_alignments'
-ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
-panther_db            = '/path/to/panther/msa/PANTHER19.0_fasta'
-pfam_db               = '/path/to/pfam/37.2/seed/alignments'
-swissprot_db          = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
+params {
+    interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
+    interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
+    skip_hamap            = false
+    hamap_db              = '/path/to/hamap/hamap_alignments'
+    ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
+    panther_db            = '/path/to/panther/msa/PANTHER20.0_fasta'
+    pfam_db               = '/path/to/pfam/37.2/seed/alignments'
+    swissprot_db          = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
+}
 ```
 
 When any of these seven `*_db` parameters is `null`, the PRE workflow downloads that database from
@@ -58,8 +61,11 @@ nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results -pro
 # later runs reuse it
 nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results2 -profile singularity \
     --pfam_db results/pre/databases/pfam \
-    --hamap_db results/pre/databases/hamap_alignments
+    --panther_db results/pre/databases/panther
 ```
+
+HAMAP is skipped by default (`--skip_hamap true`): no download link works. To include it, pass
+`--skip_hamap false --hamap_db <directory of .msa files>`.
 
 The four member databases can be skipped individually with `--skip_hamap`, `--skip_ncbifam`,
 `--skip_panther` and `--skip_pfam`; at least one must remain enabled. InterPro and SwissProt cannot
@@ -73,25 +79,56 @@ pool per PRE run is the sampling design. Comparability across tool runs comes fr
 against the same universe, which `universe.sha256` enforces, not from seeding.
 
 An example run command looks like this:
-`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode pre -resume`
+`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode pre --outdir results -resume`
 
 **PRE produces the artefacts POST needs:**
 
 ```
 pre/combined_decoy.faa                             <- feed this to the family-generation tools
-pre/families/sampled/id_registry.tsv
+pre/id_registry.tsv
 pre/universe.sha256
 pre/families/sampled/sampled_fasta/                <- the curated originals
 pre/families/sampled/updated_sampled_metadata.csv
 pre/databases/                                     <- whatever was downloaded, for reuse
 ```
 
-## nf-core/proteinfamilies
+## nf-core/proteinfamilies 3.0.1
 
-The generated output file named `combined_decoy.faa` must be given as input to `nf-core/proteinfamilies` by placing its path in the `samplesheet.csv` input file. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; POST needs all three.
+Give `pre/combined_decoy.faa` to proteinfamilies 3.0.1 as the `fasta` of its samplesheet (`id,fasta`),
+once per arm. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; POST needs all three.
+The three arms run the same universe with proteinfamilies' defaults, except for:
 
-An example run command looks like this:
-`nextflow run proteinfamilies -c slurm.config -profile singularity,slurm --input samplesheet.csv --outdir /path/to/proteinfamilies/use-case/output_1 --clustering_tool cluster --cluster_size_threshold 3 --cluster_seq_identity 0.5 --hmmsearch_family_length_threshold 1 --remove_sequence_redundancy false --save_non_redundant_fams_fasta true -with-tower -resume`
+```bash
+COMMON="--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal -c conf/arms/trace.config"
+
+# 1. standard_lv1: 3.0.1 as shipped (--linclust-version 1)
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_lv1.csv --outdir standard_lv1 $COMMON
+
+# 2. standard_linclust2: the MMseqs2 default (Linclust2); the config drops --linclust-version 1
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_linclust2.csv --outdir standard_linclust2 $COMMON -c conf/arms/linclust2.config
+
+# 3. iterative: mgnifam
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input iterative.csv --outdir iterative --family_generation_algorithm iterative $COMMON
+```
+
+`conf/arms/linclust2.config` holds the six `ext.args` selectors of proteinfamilies 3.0.1 without
+`--linclust-version 1`; check it against that pipeline's `conf/modules.config` on every release.
+Run the commands from a clone of this repository, or give the config files by full path.
+
+The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamilies samplesheet row:
+
+| column           | value                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `msa_dir`        | `<outdir>/families/<id>/<id>_full_msas.tar.gz`                                                                                                                            |
+| `input_fasta`    | `<outdir>/qc/<id>/<id>.faa`                                                                                                                                               |
+| `trace`          | the trace file `conf/arms/trace.config` writes, `<outdir>/pipeline_info/execution_trace_<timestamp>.txt`                                                                  |
+| `clustering_tsv` | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
+
+Each attempt of a run resumed with `-resume` writes its own trace file, and the last one lists the
+tasks of earlier attempts as `CACHED`, which are not counted. For such an arm, put the rows of all its
+trace files except the `CACHED` ones into one file, under one header, and give that file as `trace`.
+Leave out `ABORTED` rows too: they have no completion time, so wall time would stay empty. Wall time
+then includes the pauses between attempts.
 
 ## post-proteinfamilies
 
@@ -100,40 +137,68 @@ During the `post` `workflow_mode`, generated full-family MSAs are compared with 
 POST is samplesheet-driven:
 
 ```
-sample,tool,msa_dir,clustering_tsv
-run_1,proteinfamilies,/path/to/full_msa/filtered/hhsuite_reformat/use_case,/path/to/mmseqs/use_case.tsv
-run_2,mgnifams,/path/to/full_msa,
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace
+standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt
+other_tool,mgnifams,/path/to/full_msa,,,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
-is not full family membership, and pointing at one measures something different. `clustering_tsv` is
+is not full family membership, and pointing at one measures something different. It can also be a
+`.tar.gz` / `.tgz` of that directory, with the files at the top level or under one top directory
+(proteinfamilies 3.0.1: `<id>_full_msas.tar.gz`). `clustering_tsv` is
 optional. When it is present, POST runs the clustering investigation, cross-checks cluster IDs, and
 uses that cross-check to detect exactly this seed-MSA misconfiguration; when absent, that process is
 skipped.
 
+`input_fasta` is optional: the uncompressed FASTA the tool consumed after its own preprocessing
+(proteinfamilies 3.0.1: `qc/<id>/<id>.faa`). Every record must be a sequence of this universe under
+its universe id, and every MSA member must be in it, or the run fails. POST then reports
+`input_loss`, the curated sequences that preprocessing dropped. Take `msa_dir` and `input_fasta` from
+the same tool run: members are checked by id only, so POST cannot see a mismatch between the two.
+
+`trace` is optional: the Nextflow trace file of the tool run, written with `-c conf/arms/trace.config`
+(it records `task_id,name,status,submit,complete,realtime,%cpu`, `submit` and `complete` as epoch
+milliseconds). POST reports CPU hours (the sum over `COMPLETED` tasks of `realtime` x `%cpu`) and wall
+time (the latest `complete` minus the earliest `submit` of the tasks that were not `CACHED`), beside
+the counts of completed, failed, cached and incomplete tasks, in `post/<sample>/runtime/runtime.tsv`
+and as columns of `benchmark_comparison.csv`. A run without a trace has empty cells there, not zero;
+a trace whose dates are formatted instead of epoch milliseconds, or with a task that has no
+completion time or completes before its submit (the clock was set back), gives CPU hours but no wall
+time.
+
+`sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
+digit. The full paths of `msa_dir`, `clustering_tsv`, `input_fasta` and `trace` must not contain any of
+`$ * ? [ ] { } \`.
+
 A configuration file must provide the PRE outputs used to build the tool input:
 
 ```
-workflow_mode          = 'post'
-post_samplesheet       = '/path/to/post_samplesheet.csv'
-pre_id_registry        = '/path/to/pre/families/sampled/id_registry.tsv'
-pre_universe_fasta     = '/path/to/pre/families/sampled/combined_decoy.faa'
-pre_universe_sha256    = '/path/to/pre/families/sampled/universe.sha256'
-pre_sampled_metadata   = '/path/to/pre/families/sampled/sampled_metadata.csv'
-pre_sampled_fasta_dir  = '/path/to/pre/families/sampled/sampled_fasta'
-association_threshold  = 0.1
-min_intersection_size  = 3
-scorecard_weights      = null
-skip_multiqc           = false
+params {
+    workflow_mode          = 'post'
+    post_samplesheet       = '/path/to/post_samplesheet.csv'
+    pre_id_registry        = '/path/to/pre/id_registry.tsv'
+    pre_universe_fasta     = '/path/to/pre/combined_decoy.faa'
+    pre_universe_sha256    = '/path/to/pre/universe.sha256'
+    pre_sampled_metadata   = '/path/to/pre/families/sampled/updated_sampled_metadata.csv'
+    pre_sampled_fasta_dir  = '/path/to/pre/families/sampled/sampled_fasta'
+    association_threshold  = 0.1
+    min_intersection_size  = 3
+    scorecard_weights      = null
+    skip_multiqc           = false
+}
 ```
 
-> **The tool runs and the PRE artefacts must come from the same experiment.** POST verifies
-> `universe.sha256` and refuses to score a samplesheet against a universe it was not built from. If
-> you point POST at tool outputs produced from _different_ input, it fails with a high
-> `unmapped_fraction` rather than silently reporting zeros.
+> **The tool runs and the PRE artefacts must come from the same experiment.** Universe ids repeat
+> across PRE runs (`bm0000001` is in every universe), so the MSAs of a run on _another_ universe can
+> pass with an `unmapped_fraction` of 0 and get a plausible, wrong score. Give `input_fasta`: it is
+> the only check that the tool used _this_ universe. A high `unmapped_fraction` only catches ids that
+> are not in this universe at all.
+> POST also checks, before scoring, that the registry, universe and sampled references come from one
+> PRE run. A registry from before `# registry_version=2` passes with a warning: its references
+> cannot be checked.
 
 An example run command looks like this:
-`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post -resume`
+`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post --outdir results -resume`
 
 ### POST output
 
@@ -144,12 +209,14 @@ post/<sample>/family_metrics/          family_metrics.tsv        (tp/fp/fn, P/R/
 post/<sample>/split_merge/             split_merge_summary.tsv, original_overlap_baseline.tsv
 post/<sample>/scorecard/               scorecard.tsv
 post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt
+post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
 pipeline_info/                         software_versions.yml
 ```
 
 - `family_metrics.tsv`: one row for every generated/original pair with a non-empty `universe_id` intersection. `precision_denom=|G|`, `recall_denom=|O|`, `f1` is their harmonic mean, and `jaccard_denom=|G union O|`.
-- `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`.
+- `sequence_coverage.txt`: curated sequences recovered per `db_layer`. `input_loss` counts those absent from `input_fasta`, lost before family generation (empty without `input_fasta`).
+- `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`. Two columns measure how far the generated families repeat each other: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and `multi_family_fraction` (share of the recruited sequences, decoys included, that sit in two or more families). Both are also in `benchmark_comparison.csv`; neither enters the composite.
 - `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
   `EXPLORATORY` composite (rank 1 = highest, sorted descending), with every raw component published
@@ -170,7 +237,9 @@ and no downstream number means anything.
 - A tool that fully renames sequences (hash IDs, integer reindexing) cannot be resolved against the
   registry. `unmapped_fraction` goes to 1.0 and the run fails loudly, by design; such a tool needs a
   per-tool mapping file.
-- The end-to-end benchmark against real curated InterPro families has not been run yet.
+- The three arms have run on one full universe only, which is not enough to rank them.
+- POST reopens the PRE files and `input_fasta` after it has checked them. Never rerun PRE into a folder
+  that a POST run is reading.
 
 ### Protein families database links and versions
 
@@ -181,17 +250,17 @@ PRE workflow download each database from its `*_latest_link`.
 ```
 DB  ver link    last_update size
 NCBIFAM current https://ftp.ncbi.nlm.nih.gov/hmm/current/hmm_PGAP.SEED.tgz  2026-06-25 10:24    77M
-PANTHER 19.0    https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER19.0_fasta.tgz    2024    461M
-HAMAP   -   https://ftp.expasy.org/databases/hamap/old/hamap_alignments.tar.gz  2025-10-07 01:41    2.2G
+PANTHER 20.0    https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER20.0_fasta.tgz    2026-12-15 01:47    407M
+HAMAP   -   none: the provider's FTP no longer holds an alignment archive (the former .../hamap/old/hamap_alignments.tar.gz returns 404)
 PFAM    37.2    https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam37.2/Pfam-A.seed.gz   2024-12-05 07:31    159M
 ```
 
 NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB — make sure
 `--outdir` has room for it.
 
-> **These remote URLs have never been fetched.** The download modules are exercised end to end
-> against local fixture archives, so the download, extraction and splitting code is proven while the
-> real endpoints are not. The HAMAP URL above in particular looks wrong. The download modules also
+> **These remote URLs have not been fetched in a run.** The download modules are exercised end to end
+> against local fixture archives; on 2026-12-18 a header request to each link, with redirects limited
+> to https, answered 200, except HAMAP (404, no replacement). The download modules also
 > ship without a SHA-pinned container: use `-profile conda`, or supply the database paths yourself.
 
 ## Example file formats

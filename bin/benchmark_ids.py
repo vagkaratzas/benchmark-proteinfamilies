@@ -47,6 +47,10 @@ COORD_PATTERNS = (
 )
 
 
+# PRE writes this version; a registry without the marker predates it ("legacy").
+REGISTRY_VERSION = "2"
+
+
 @dataclass
 class Registry:
     rows: Dict[str, Dict[str, str]]
@@ -54,6 +58,7 @@ class Registry:
     ambiguous_aliases: Dict[str, Set[str]]
     parent_index: Dict[str, Set[str]]
     sequences: Dict[str, str] = field(default_factory=dict)
+    header: Dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -66,13 +71,10 @@ class Resolution:
 def ungap(seq: str) -> str:
     """Reduce an aligned sequence to its bare residues, for comparing across alignments.
 
-    Drops gap characters and lowercase letters: in Stockholm, lowercase marks an insert column
-    relative to the model, so the same protein aligned into two families differs in case alone.
-    Comparing raw alignment strings would make those two look like different sequences.
+    Drops gap characters and ignores case: in Stockholm, lowercase marks a residue in an insert column,
+    so the same protein aligned into two families differs in gaps and case alone.
     """
-    return "".join(
-        char for char in str(seq) if char not in "-." and not char.islower()
-    ).upper()
+    return str(seq).replace("-", "").replace(".", "").upper()
 
 
 def sha1_of(seq: str) -> str:
@@ -201,10 +203,26 @@ def _read_registry_rows(registry_tsv: Union[str, Path]) -> List[Dict[str, str]]:
     return list(csv.DictReader(io.StringIO("\n".join(lines)), delimiter="\t"))
 
 
+def read_registry_header(registry_tsv: Union[str, Path]) -> Dict[str, str]:
+    """The registry's `# key=value` lines."""
+    header = {}
+    for line in Path(registry_tsv).read_text().splitlines():
+        if line.startswith("#"):
+            key, _, value = line.lstrip("#").partition("=")
+            header[key.strip()] = value.strip()
+    return header
+
+
 def load_registry(
     registry_tsv: Union[str, Path], universe_fasta: Optional[Union[str, Path]] = None
 ) -> Registry:
-    registry = Registry(rows={}, alias_index={}, ambiguous_aliases={}, parent_index={})
+    header = read_registry_header(registry_tsv)
+    version = header.get("registry_version")
+    if version not in (None, REGISTRY_VERSION):
+        raise ValueError(f"Unknown registry_version in {registry_tsv}: {version!r}")
+    registry = Registry(
+        rows={}, alias_index={}, ambiguous_aliases={}, parent_index={}, header=header
+    )
 
     for row in _read_registry_rows(registry_tsv):
         universe_id = row["universe_id"]
@@ -216,7 +234,8 @@ def load_registry(
         if parent_id and parent_id != "-":
             registry.parent_index.setdefault(parent_id, set()).add(universe_id)
 
-        for alias in _aliases_for_row(row):
+        # Opaque ids need no alias, and a source accession may equal another row's opaque id.
+        for alias in _aliases_for_row(row) if version is None else {universe_id}:
             _add_alias(registry, alias, universe_id)
 
     if universe_fasta is not None:
@@ -460,8 +479,8 @@ def demo() -> None:
         assert collision.status == "ambiguous", collision
         assert collision.candidates == {"COLLIDE/1-10", "COLLIDE/20-30"}, collision
 
-        assert ungap("AC-d.eF") == "ACF"
-        assert sha1_of("M-G.gG") == sha1_of("MGG")
+        assert ungap("AC-d.eF") == "ACDEF"
+        assert sha1_of("M-G.gG") == sha1_of("MGGG")
         assert to_parent_id("2632373804_177_299/1-122") == "2632373804"
 
         members, frags, unmapped, ambiguous = canonicalise(
@@ -497,9 +516,9 @@ def demo() -> None:
         log_file = tmpdir / "combined_decoy_log.txt"
 
         families = [
-            ("PF1_A/1-10", "PF1_A", "PF1", "1-10", "MAAAKKLL"),
-            ("PTHR2_B/1-10", "PTHR2_B", "PTHR2", "1-10", "MAAAKKLL"),
-            ("PF1_C/1-10", "PF1_C", "PF1", "1-10", "MCCCKKLL"),
+            ("bm0000001", "PF1_A", "PF1", "1-10", "MAAAKKLL"),
+            ("bm0000002", "PF1_C", "PF1", "1-10", "MCCCKKLL"),
+            ("bm0000003", "PTHR2_B", "PTHR2", "1-10", "MAAAKKLL"),
         ]
         with open(families_fasta, "w") as handle:
             for universe_id, _, _, _, seq in families:
@@ -508,33 +527,18 @@ def demo() -> None:
             handle.write(">sp|LEAK|DECOY\nMAAAKKLL\n")
             handle.write(">sp|UNIQ|DECOY\nMTTTKKLL\n")
         with open(registry_tsv, "w", newline="") as handle:
+            handle.write("# registry_version=2\n")
             writer = csv.DictWriter(
                 handle,
-                fieldnames=[
-                    "universe_id",
-                    "parent_id",
-                    "source_type",
-                    "db_layer",
-                    "family",
-                    "coords",
-                    "ungapped_len",
-                    "seq_sha1",
-                ],
+                fieldnames=prepare_benchmark_fasta.REGISTRY_COLUMNS,
                 delimiter="\t",
             )
             writer.writeheader()
             for universe_id, parent_id, family, coords, seq in families:
-                writer.writerow(
-                    _registry_row(
-                        universe_id,
-                        parent_id,
-                        "family",
-                        "pfam",
-                        family,
-                        coords,
-                        seq,
-                    )
+                row = _registry_row(
+                    universe_id, parent_id, "family", "pfam", family, coords, seq
                 )
+                writer.writerow({**row, "source_id": f"{parent_id}/{coords}"})
 
         combine_decoy_fasta.combine_fastas(
             families_fasta,
@@ -550,12 +554,14 @@ def demo() -> None:
 
         fasta_ids = {record.id for record in SeqIO.parse(combined_fasta, "fasta")}
         registry = load_registry(output_registry, combined_fasta)
-        assert {"PF1_A/1-10", "PTHR2_B/1-10", "PF1_C/1-10"} <= fasta_ids
-        assert {"PF1_A/1-10", "PTHR2_B/1-10", "PF1_C/1-10"} <= set(registry.rows)
-        assert "sp_LEAK_DECOY" not in fasta_ids
-        assert "sp_LEAK_DECOY" not in registry.rows
-        assert "sp_UNIQ_DECOY" in fasta_ids
-        assert "sp_UNIQ_DECOY" in registry.rows
+        source_ids = {uid: row["source_id"] for uid, row in registry.rows.items()}
+        assert source_ids == {
+            "bm0000001": "PF1_A/1-10",
+            "bm0000002": "PF1_C/1-10",
+            "bm0000003": "PTHR2_B/1-10",
+            "bm0000004": "sp_UNIQ_DECOY",
+        }, source_ids
+        assert fasta_ids == set(source_ids)
         assert "decoy sequence identical to a family sequence" in log_file.read_text()
 
     print("benchmark_ids.py self-check passed")

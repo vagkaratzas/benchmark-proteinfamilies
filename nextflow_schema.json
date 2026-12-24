@@ -59,8 +59,8 @@
                 "skip_hamap": {
                     "type": ["boolean", "string"],
                     "fa_icon": "fas fa-ban",
-                    "description": "Skip the HAMAP member database entirely.",
-                    "default": false,
+                    "description": "Skip the HAMAP member database entirely. On by default: the provider no longer serves the alignment archive that hamap_latest_link points to, so set this to false only together with hamap_db.",
+                    "default": true,
                     "help_text": "Families belonging to this database are excluded from the benchmark universe. At least one of the four member databases must remain enabled. Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works.",
                     "pattern": "^(true|false)$"
                 },
@@ -121,12 +121,12 @@
                 "panther_latest_link": {
                     "type": "string",
                     "description": "URL of the PANTHER archive fetched when panther_db is null.",
-                    "default": "https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER19.0_fasta.tgz"
+                    "default": "https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER20.0_fasta.tgz"
                 },
                 "panther_version": {
                     "type": "string",
                     "description": "PANTHER release recorded for provenance in the process tag and execution report. Downloads follow panther_latest_link, not this value.",
-                    "default": "19.0"
+                    "default": "20.0"
                 },
                 "skip_pfam": {
                     "type": ["boolean", "string"],
@@ -193,9 +193,11 @@
                     "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
                 },
                 "seed": {
-                    "type": ["integer", "null"],
-                    "description": "Optional random seed for reproducible PRE family and decoy sampling.",
-                    "default": null
+                    "type": ["integer", "string", "null"],
+                    "description": "Optional random seed for reproducible PRE family and decoy sampling. When unset, PRE draws one and records it in the registry header.",
+                    "default": null,
+                    "pattern": "^\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a digit string is accepted here; PIPELINE_INITIALISATION coerces it and rejects anything outside 0..4294967295 (NumPy takes an unsigned 32-bit seed)."
                 }
             }
         },
@@ -206,7 +208,7 @@
             "properties": {
                 "post_samplesheet": {
                     "type": ["string", "null"],
-                    "description": "POST-only required CSV samplesheet with sample, tool, msa_dir, and optional clustering_tsv columns.",
+                    "description": "POST-only required CSV samplesheet with sample, tool, msa_dir, and optional clustering_tsv, input_fasta and trace columns.",
                     "default": null
                 },
                 "pre_id_registry": {
@@ -275,10 +277,12 @@
                     "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
                 },
                 "min_universe_coverage": {
-                    "type": ["number", "null"],
-                    "description": "Optional minimum generated universe coverage required by POST Jaccard calculation.",
+                    "type": ["number", "string", "null"],
+                    "description": "Optional minimum generated universe coverage, checked for every run before it is scored.",
                     "default": null,
-                    "minimum": 0
+                    "minimum": 0,
+                    "pattern": "^\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here."
                 },
                 "scorecard_weights": {
                     "type": ["object", "string", "null"],

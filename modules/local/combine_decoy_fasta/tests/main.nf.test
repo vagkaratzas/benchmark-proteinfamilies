@@ -29,7 +29,9 @@ nextflow_process {
                     process.out.universe_sha256,
                     process.out.findAll { key, val -> key.startsWith("versions") }
                 ).match() },
-                { assert path(process.out.log[0]).readLines().isEmpty() }
+                { assert path(process.out.log[0]).readLines().isEmpty() },
+                // The input registry is staged as a symlink, so a write through it lands here.
+                { assert !path("${projectDir}/assets/fixtures/pre/id_registry.tsv").text.contains("decoy") }
             )
         }
 
@@ -53,6 +55,84 @@ nextflow_process {
             assertAll(
                 { assert process.success },
                 { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+
+    // `sp|P33333|D.A` and `sp|P33333|D_A` clean to one id with one sequence (one decoy kept);
+    // `sp|P22222|FAM.HUMAN` cleans to a family's source_id with its sequence (dropped). Decoys are
+    // numbered after the families in sorted source_id order.
+    test("collisions - cleaned ids collide, equal sequences - decoys deduplicated and numbered") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/collisions/families.faa", checkIfExists: true)
+                input[1] = file(params.fixture_dir + "/collisions/decoys_equal.fasta", checkIfExists: true)
+                input[2] = file(params.fixture_dir + "/collisions/family_registry.tsv", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def registry = path(process.out.registry[0]).readLines()
+            assertAll(
+                { assert process.success },
+                { assert registry.findAll { it.startsWith("bm") }.collect { it.split("\t")[0..3] } == [
+                    [ "bm0000001", "sp_P22222_FAM_HUMAN", "sp_P22222_FAM_HUMAN", "family" ],
+                    [ "bm0000002", "famB_seq", "famB_seq", "family" ],
+                    [ "bm0000003", "sp_P00009_AAA", "P00009", "decoy" ],
+                    [ "bm0000004", "sp_P33333_D_A", "P33333", "decoy" ]
+                ] },
+                { assert path(process.out.fasta[0]).readLines().findAll { it.startsWith(">") } == [ ">bm0000001", ">bm0000002", ">bm0000003", ">bm0000004" ] }
+            )
+        }
+
+    }
+
+    test("collisions - two decoys, one cleaned id, different sequences - fails naming both") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/collisions/families.faa", checkIfExists: true)
+                input[1] = file(params.fixture_dir + "/collisions/decoys_diff_decoys.fasta", checkIfExists: true)
+                input[2] = file(params.fixture_dir + "/collisions/family_registry.tsv", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("sp|P33333|D.A") },
+                { assert output.contains("sp|P33333|D_A") }
+            )
+        }
+
+    }
+
+    test("collisions - decoy cleans to a family source_id, different sequence - fails") {
+
+        when {
+            process {
+                """
+                input[0] = file(params.fixture_dir + "/collisions/families.faa", checkIfExists: true)
+                input[1] = file(params.fixture_dir + "/collisions/decoys_diff_family.fasta", checkIfExists: true)
+                input[2] = file(params.fixture_dir + "/collisions/family_registry.tsv", checkIfExists: true)
+                """
+            }
+        }
+
+        then {
+            def output = (process.stdout + process.stderr).join('\n')
+            assertAll(
+                { assert process.failed },
+                { assert output.contains("sp|P22222|FAM.HUMAN") },
+                { assert output.contains("bm0000001") }
             )
         }
 

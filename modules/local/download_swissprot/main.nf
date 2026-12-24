@@ -18,7 +18,7 @@ process DOWNLOAD_SWISSPROT {
 
     script:
     """
-    curl -fL --retry 3 -o uniprot_sprot.fasta.gz ${params.swissprot_latest_link}
+    curl -fL --retry 3 --proto '=https,file' --proto-redir '=https' -o uniprot_sprot.fasta.gz '${params.swissprot_latest_link}'
     gzip -dc uniprot_sprot.fasta.gz > uniprot_sprot.fasta
     rm -f uniprot_sprot.fasta.gz
     test -s uniprot_sprot.fasta

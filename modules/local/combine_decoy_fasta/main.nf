@@ -10,7 +10,9 @@ process COMBINE_DECOY_FASTA {
     input:
     path db_fasta
     path decoy
-    path id_registry
+    // Staged under another name: writing the output id_registry.tsv through a symlink of the same
+    // name would overwrite the upstream task's registry.
+    path id_registry, stageAs: 'family_id_registry.tsv'
 
     output:
     path "combined_decoy_log.txt", emit: log
@@ -26,13 +28,11 @@ process COMBINE_DECOY_FASTA {
 
     script:
     """
-    cp ${id_registry} family_id_registry.tsv
-
     combine_decoy_fasta.py \\
         --families_fasta ${db_fasta} \\
         --decoys_fasta ${decoy} \\
         --combined_fasta combined_decoy.faa \\
-        --id_registry family_id_registry.tsv \\
+        --id_registry ${id_registry} \\
         --output_registry id_registry.tsv \\
         --universe_sha256 universe.sha256 \\
         --log_file combined_decoy_log.txt

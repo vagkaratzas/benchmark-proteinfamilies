@@ -6,6 +6,7 @@ downstream result to this exact universe.
 
 Deduplicates by name and by sequence: a decoy identical to a curated sequence would be scored as a
 false positive when a tool correctly recruits it. Removals are logged rather than silently dropped.
+Decoys get opaque `universe_id`s numbered after the families', in sorted `source_id` order.
 """
 
 import argparse
@@ -18,8 +19,12 @@ from pathlib import Path
 from Bio import SeqIO
 
 
+MAX_UNIVERSE_IDS = 9_999_999
+UNIVERSE_ID_PATTERN = re.compile(r"^bm(\d{7})$")
+
 REGISTRY_COLUMNS = [
     "universe_id",
+    "source_id",
     "parent_id",
     "source_type",
     "db_layer",
@@ -83,9 +88,7 @@ def clean_id(seq_id: str) -> str:
 
 
 def ungap(seq: str) -> str:
-    return "".join(
-        char for char in str(seq) if char not in "-." and not char.islower()
-    ).upper()
+    return str(seq).replace("-", "").replace(".", "").upper()
 
 
 def sha1_of(seq: str) -> str:
@@ -150,10 +153,11 @@ def write_registry(path: Path, comments, rows):
         writer.writerows(rows)
 
 
-def decoy_registry_row(universe_id: str, seq: str):
+def decoy_registry_row(universe_id: str, source_id: str, seq: str):
     return {
         "universe_id": universe_id,
-        "parent_id": decoy_parent_id(universe_id),
+        "source_id": source_id,
+        "parent_id": decoy_parent_id(source_id),
         "source_type": "decoy",
         "db_layer": "-",
         "family": "-",
@@ -173,30 +177,35 @@ def combine_fastas(
     log_file,
 ):
     comments, registry_rows = read_registry(Path(id_registry))
-    registry_by_id = {row["universe_id"]: row for row in registry_rows}
+    registry_by_id = {}
+    for row in registry_rows:
+        if row["universe_id"] in registry_by_id:
+            raise ValueError(f"Repeated universe_id in registry: {row['universe_id']}")
+        registry_by_id[row["universe_id"]] = row
 
-    unique_sequences = {}
+    family_sequences = {}
     seq_to_name = {}
     seq_to_source = {}
     duplicate_family_names = []
     duplicate_decoy_names = []
     decoy_sequence_leaks = []
     duplicate_decoy_sequences = []
-    decoy_rows = []
+    decoys = {}
+    decoy_raw_ids = {}
     decoy_parent_candidates = set()
 
     def add_family_record(name, seq):
-        if name in unique_sequences:
+        if name in family_sequences:
             duplicate_family_names.append(name)
             return False
 
-        unique_sequences[name] = seq
+        family_sequences[name] = seq
         seq_to_name.setdefault(seq, name)
         seq_to_source.setdefault(seq, "family")
         return True
 
     def add_decoy_record(name, seq):
-        if name in unique_sequences:
+        if name in decoys or name in family_by_source:
             duplicate_decoy_names.append(name)
             return False
         if seq in seq_to_name:
@@ -207,29 +216,37 @@ def combine_fastas(
                 duplicate_decoy_sequences.append(duplicate)
             return False
 
-        unique_sequences[name] = seq
+        decoys[name] = seq
         seq_to_name[seq] = name
         seq_to_source[seq] = "decoy"
-        decoy_rows.append(decoy_registry_row(name, seq))
         return True
 
+    kept_family_rows = []
+    mismatched = set()
     for record in SeqIO.parse(families_fasta, "fasta"):
-        add_family_record(record.id, ungap(str(record.seq)))
-
-    missing_registry_ids = set(unique_sequences) - set(registry_by_id)
-    if missing_registry_ids:
-        missing = ", ".join(sorted(missing_registry_ids)[:20])
+        seq = ungap(str(record.seq))
+        row = registry_by_id.get(record.id, {})
+        # Before the name dedup, which would hide a second sequence under one id.
+        if row.get("source_type") != "family" or row["seq_sha1"] != sha1_of(seq):
+            mismatched.add(record.id)
+        elif add_family_record(record.id, seq):
+            kept_family_rows.append(row)
+    if mismatched:
         raise ValueError(
-            "Family FASTA contains universe_id values missing from id_registry.tsv: "
-            f"{missing}"
+            "Family FASTA records without a family row of the same sequence in "
+            f"id_registry.tsv: {', '.join(sorted(mismatched)[:20])}"
         )
 
-    kept_family_rows = [
-        registry_by_id[universe_id]
-        for universe_id in unique_sequences
-        if universe_id in registry_by_id
-        and registry_by_id[universe_id].get("source_type") == "family"
-    ]
+    family_numbers = []
+    for row in kept_family_rows:
+        match = UNIVERSE_ID_PATTERN.match(row["universe_id"])
+        if not match or not row.get("source_id"):
+            raise ValueError(
+                "Family registry is not version 2 (opaque universe_id and source_id): "
+                f"{row['universe_id']}"
+            )
+        family_numbers.append(int(match.group(1)))
+    family_by_source = {row["source_id"]: row for row in kept_family_rows}
     family_parent_ids = {
         row["parent_id"]
         for row in kept_family_rows
@@ -239,7 +256,22 @@ def combine_fastas(
     for record in SeqIO.parse(decoys_fasta, "fasta"):
         name = clean_id(record.id)
         seq = ungap(str(record.seq))
-        decoy_parent_candidates.add(decoy_parent_id(name))
+        # A cleaned id names one sequence: among decoys and against the families' source ids.
+        family = family_by_source.get(name)
+        if family is not None and family["seq_sha1"] != sha1_of(seq):
+            raise ValueError(
+                f"Decoy {record.id!r} and family sequence {family['universe_id']} share the "
+                f"cleaned id {name!r} but differ in sequence"
+            )
+        if name in decoy_raw_ids and decoy_raw_ids[name][1] != seq:
+            raise ValueError(
+                f"Decoys {decoy_raw_ids[name][0]!r} and {record.id!r} share the cleaned id "
+                f"{name!r} but differ in sequence"
+            )
+        decoy_raw_ids.setdefault(name, (record.id, seq))
+        # A decoy with a family's sequence is dropped below, so its parent cannot leak.
+        if seq_to_source.get(seq) != "family":
+            decoy_parent_candidates.add(decoy_parent_id(name))
         add_decoy_record(name, seq)
 
     parent_overlap = family_parent_ids & decoy_parent_candidates
@@ -250,10 +282,20 @@ def combine_fastas(
             f"Overlapping parent_id values: {overlap}"
         )
 
+    first_decoy = max(family_numbers, default=0) + 1
+    if first_decoy + len(decoys) - 1 > MAX_UNIVERSE_IDS:
+        raise ValueError(f"The universe exceeds the {MAX_UNIVERSE_IDS} universe ids")
+    decoy_rows = [
+        decoy_registry_row(f"bm{number:07d}", name, decoys[name])
+        for number, name in enumerate(sorted(decoys), start=first_decoy)
+    ]
+
     combined_fasta = Path(combined_fasta)
     with open(combined_fasta, "w") as out_fasta:
-        for name, seq in unique_sequences.items():
+        for name, seq in family_sequences.items():
             out_fasta.write(f">{name}\n{seq}\n")
+        for row in decoy_rows:
+            out_fasta.write(f">{row['universe_id']}\n{decoys[row['source_id']]}\n")
 
     write_registry(Path(output_registry), comments, kept_family_rows + decoy_rows)
     Path(universe_sha256).write_text(f"{sha256_file(combined_fasta)}\n")

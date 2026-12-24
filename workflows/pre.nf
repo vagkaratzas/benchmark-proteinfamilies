@@ -35,6 +35,14 @@ workflow PRE {
     seed
 
     main:
+    // An unset seed is drawn once here and passed to every sampling step, so the run is recorded
+    // in the registry header and can be replayed with --seed.
+    def run_seed = seed
+    if (run_seed == null) {
+        run_seed = new java.security.SecureRandom().nextLong() & 0x7FFFFFFFL
+        log.info "PRE seed: ${run_seed} (drawn; replay with --seed ${run_seed})"
+    }
+
     //
     // Resolve the reference databases: any *_db the user left null is downloaded from its
     // *_latest_link, and any skipped member database contributes nothing at all.
@@ -91,7 +99,7 @@ workflow PRE {
         REMOVE_DUPLICATE_BRANCHES.out.hierarchy,
         min_membership,
         num_per_db,
-        seed
+        run_seed
     )
 
     // The module is told which database each staged directory is, because staging renames the
@@ -104,7 +112,7 @@ workflow PRE {
     PREPARE_BENCHMARK_FASTA(
         SAMPLE_INTERPRO.out.metadata,
         ch_named_member_dbs,
-        seed
+        run_seed
     )
 
     //
@@ -115,7 +123,7 @@ workflow PRE {
         PREPARE_BENCHMARK_FASTA.out.registry,
         DOWNLOAD_DBS.out.swissprot,
         num_decoys,
-        seed
+        run_seed
     )
 
     emit:

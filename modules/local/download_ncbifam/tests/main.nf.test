@@ -14,7 +14,26 @@ nextflow_process {
         then {
             assertAll(
                 { assert process.success },
-                { assert snapshot(process.out).match() }
+                { assert snapshot(process.out.get("alignments")).match() }
+            )
+        }
+
+    }
+
+    // Real run: the link is a file:// fixture, so nothing leaves the machine.
+    test("ncbifam - fixture link - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/downloads"
+            params {
+                ncbifam_latest_link = dir + "/hmm_PGAP.SEED.tgz"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.alignments[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } }
             )
         }
 

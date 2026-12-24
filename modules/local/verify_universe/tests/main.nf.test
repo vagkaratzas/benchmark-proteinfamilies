@@ -1,0 +1,41 @@
+nextflow_process {
+
+    name "Test Process VERIFY_UNIVERSE"
+    script "../main.nf"
+    process "VERIFY_UNIVERSE"
+
+    [
+        'pre_universe - version 2 registry - no note': '',
+        'pre_universe - version 2 registry - no note - stub': '-stub'
+    ].each { name, opts ->
+        test(name) {
+
+            options opts
+
+            when {
+                process {
+                    """
+                    def pre = params.fixture_dir + "/expected/pre_universe"
+                    input[0] = file(pre + "/id_registry.tsv", checkIfExists: true)
+                    input[1] = file(pre + "/combined_decoy.faa", checkIfExists: true)
+                    input[2] = file(pre + "/universe.sha256", checkIfExists: true)
+                    input[3] = file(pre + "/updated_sampled_metadata.csv", checkIfExists: true)
+                    input[4] = file(pre + "/sampled_fasta", checkIfExists: true)
+                    input[5] = file(params.repo_dir + "/bin/benchmark_ids.py", checkIfExists: true)
+                    input[6] = file(params.repo_dir + "/bin/post_common.py", checkIfExists: true)
+                    input[7] = file(params.repo_dir + "/bin/prepare_benchmark_fasta.py", checkIfExists: true)
+                    """
+                }
+            }
+
+            then {
+                assertAll(
+                    { assert process.success },
+                    { assert snapshot(process.out).match() }
+                )
+            }
+
+        }
+    }
+
+}

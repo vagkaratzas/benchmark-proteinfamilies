@@ -14,7 +14,47 @@ nextflow_process {
         then {
             assertAll(
                 { assert process.success },
-                { assert snapshot(process.out).match() }
+                { assert snapshot(process.out.get("alignments")).match() }
+            )
+        }
+
+    }
+
+    // Real run: the link is a file:// fixture, so nothing leaves the machine.
+    test("hamap - fixture link with two query parameters - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/downloads"
+            params {
+                hamap_latest_link = dir + "/hamap_alignments.tar.gz?a=1&b=2"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.alignments[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } },
+                // the whole link, both parameters, sits inside one pair of quotes in the script
+                { assert new File(new File(process.out.alignments[0].toString()).parentFile, ".command.sh").text.contains("'file://" + projectDir + "/assets/fixtures/downloads/hamap_alignments.tar.gz?a=1&b=2'") }
+            )
+        }
+
+    }
+
+    // Real run: the link is a file:// fixture, so nothing leaves the machine.
+    test("hamap - fixture link without a query - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/downloads"
+            params {
+                hamap_latest_link = dir + "/hamap_alignments.tar.gz"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.alignments[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } }
             )
         }
 
