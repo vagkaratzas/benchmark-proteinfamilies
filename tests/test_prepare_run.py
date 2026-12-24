@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import gzip
 import io
 import os
 import subprocess
@@ -51,19 +52,13 @@ class PrepareRunTest(unittest.TestCase):
 
     def prepare(self, msas, *args):
         result, cwd = self.run_script(
-            "prepare_run.py", "--msas", msas, "--output_dir", "msas", *args
-        )
-        return result, cwd / "msas"
-
-    def score(self, msas, *args):
-        return self.run_script(
-            "calculate_jaccard_similarity.py",
-            *("--use_case_dir", msas),
+            "prepare_run.py",
+            *("--msas", msas, "--output_dir", "msas"),
             *("--original_base_dir", FIXTURE / "sampled_fasta"),
             *("--metadata", FIXTURE / "sampled_metadata.csv"),
-            *("--output_file", "jaccard.csv"),
             *args,
-        )[0]
+        )
+        return result, cwd / "msas"
 
     def archive(self, *members):
         path = self.tmp / "msas.tar.gz"
@@ -180,35 +175,39 @@ class PrepareRunTest(unittest.TestCase):
                 self.assertIn("1 entries of msa_dir are not scored", result.stderr)
                 self.assertIn(": c.txt", result.stderr)
 
-    def assert_same_gate(self, msas, args, message=None):
-        prepared, _msas = self.prepare(msas, *args)
-        scored = self.score(msas, *args)
-        self.assertEqual(prepared.returncode, scored.returncode, prepared.stderr)
-        self.assertEqual(prepared.stderr, scored.stderr)
+    def assert_gate(self, msas, args, message=None):
+        result, _msas = self.prepare(msas, *args)
         if message is None:
-            self.assertEqual(prepared.returncode, 0, prepared.stderr)
+            self.assertEqual(result.returncode, 0, result.stderr)
         else:
-            self.assert_rejected(prepared, message)
+            self.assert_rejected(result, message)
 
-    def test_gates_match_scoring_on_a_stockholm_alignment(self):
+    def test_gates_on_a_stockholm_alignment(self):
         stockholm = self.directory(
             a__aln="# STOCKHOLM 1.0\n1814953751/1-4 MAaA.A\nnope/1-4 MAA-A.\n//\n"
         )
-        self.assert_same_gate(
+        self.assert_gate(
             stockholm,
             ["--max_unmapped_fraction", "0.4"],
             "unmapped_fraction 0.500000 exceeds",
         )
-        self.assert_same_gate(stockholm, ["--max_unmapped_fraction", "0.5"])
+        self.assert_gate(stockholm, ["--max_unmapped_fraction", "0.5"])
 
-    def test_gates_match_scoring_on_a_fragment_resolved_by_substring(self):
+    def test_gates_on_a_fragment_resolved_by_substring(self):
         # X_1_2 is a registry id and also "X, residues 1 to 2": only the sequence tells.
         fragment = self.directory(a__faa=">X_1_2\nGG\n")
-        self.assert_same_gate(fragment, ["--max_ambiguous_fraction", "0"])
+        self.assert_gate(fragment, ["--max_ambiguous_fraction", "0"])
         both = self.directory(a__faa=">X_1_2\nM\n")
-        self.assert_same_gate(
+        self.assert_gate(
             both, ["--max_ambiguous_fraction", "0"], "ambiguous_fraction 1.000000"
         )
+
+    def test_a_gzipped_input_fasta_is_read_whatever_its_name(self):
+        # The module stages it as input.fasta, without the .gz of the user's file.
+        consumed = self.tmp / "input.fasta"
+        consumed.write_bytes(gzip.compress(self.universe.read_bytes()))
+        result, _msas = self.prepare(FIXTURE / "tool_clean", "--input_fasta", consumed)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_another_universe_is_rejected(self):
         self.universe = self.tmp / "other.faa"

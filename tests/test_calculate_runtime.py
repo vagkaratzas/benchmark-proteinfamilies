@@ -97,6 +97,12 @@ class RuntimeTest(unittest.TestCase):
         self.assertEqual((row["n_completed"], row["n_incomplete"]), ("1", "2"))
         self.assertAlmostEqual(float(row["cpu_hours"]), 2.5 * 0.21 / 3600, places=4)
 
+    def test_a_row_cut_short_is_counted_as_incomplete(self):
+        row = {"status": "COMPLETED", "submit": "1000", "complete": None}
+        row |= {"realtime": None, "%cpu": None}
+        counts, cpu_hours, wall_hours = calculate_runtime.summarise([row])
+        self.assertEqual((counts["incomplete"], cpu_hours, wall_hours), (1, None, None))
+
     def test_wall_time_is_clock_independent(self):
         # Epoch fields give one span in any time zone.
         spans = {

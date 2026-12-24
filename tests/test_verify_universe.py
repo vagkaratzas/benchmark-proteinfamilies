@@ -2,7 +2,6 @@
 
 import csv
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,6 +14,7 @@ FIXTURES = REPO / "assets" / "fixtures"
 sys.path.insert(0, str(REPO / "bin"))
 
 from benchmark_ids import load_registry, resolve  # noqa: E402
+from post_common import read_sequence_hashes, write_originals  # noqa: E402
 
 COLLISIONS = FIXTURES / "collisions"
 # Two layers share one record (A_B/1-8, bm0000001); bm0000002 is panther's, bm0000003 pfam's.
@@ -216,6 +216,8 @@ class VerifyUniverseTest(unittest.TestCase):
             *("--msas", run / "msas"),
             *("--output_dir", "flat"),
             *("--input_fasta", run / "input.fasta"),
+            *("--original_base_dir", files["sampled_fasta"]),
+            *("--metadata", files["metadata"]),
             *("--id_registry", files["registry"]),
             *("--pre_universe_fasta", files["universe"]),
             *("--pre_universe_sha256", files["checksum"]),
@@ -267,20 +269,25 @@ class VerifyUniverseTest(unittest.TestCase):
             with self.subTest(label):
                 self.assert_rejected(self.prepare(files, msas, input_fasta), message)
 
-    def coverage(self, files, *args):
+    def coverage(self, files, input_ids=None):
+        originals = self.tmp / "originals.tsv"
+        write_originals(
+            originals,
+            files["sampled_fasta"],
+            files["metadata"],
+            load_registry(files["registry"], files["universe"]),
+            input_ids,
+        )
         counts = self.tmp / "counts.tsv"
         counts.write_text("universe_id\tcount\nbm0000002\t1\n")
         output = self.tmp / "coverage.tsv"
         result = self.run_script(
             "calculate_db_sequence_coverage.py",
-            *("--metadata", files["metadata"]),
             *("--original_counts", counts),
-            *("--msa_root", files["sampled_fasta"]),
-            *("--id_registry", files["registry"]),
+            *("--originals", originals),
             *("--pre_universe_fasta", files["universe"]),
             *("--pre_universe_sha256", files["checksum"]),
             *("--output", output),
-            *args,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         with output.open() as handle:
@@ -291,15 +298,12 @@ class VerifyUniverseTest(unittest.TestCase):
 
     def test_input_loss_counts_a_shared_id_in_both_layers(self):
         files = self.pre(**SHARED)
-        consumed = self.tmp / "input.fasta"
-        consumed.write_text(">bm0000002\nRRRSSTT\n")
         self.assertEqual(
-            self.coverage(files, "--input_fasta", consumed),
+            self.coverage(files, {"bm0000002"}),
             {"panther": ("1", "2", "1"), "pfam": ("0", "2", "2")},
         )
-        shutil.copyfile(files["universe"], consumed)
         self.assertEqual(
-            self.coverage(files, "--input_fasta", consumed),
+            self.coverage(files, set(read_sequence_hashes(files["universe"]))),
             {"panther": ("1", "2", "0"), "pfam": ("0", "2", "0")},
         )
         # Unknown is not zero.

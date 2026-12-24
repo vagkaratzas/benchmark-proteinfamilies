@@ -69,6 +69,8 @@ sorted by path, for `updated_sampled_metadata.csv` (under that fixed name) and e
   optional `input_fasta` column ties a tool run to the universe by sequence.
 - `source_id` — the cleaned source header (`.|=` -> `_`). Two records whose cleaned ids collide
   share one `universe_id` only if their ungapped sequences are equal; otherwise PRE fails.
+  The exception is a header repeated inside one alignment file (NCBIFAM NF040854): each distinct
+  sequence gets its own `universe_id`, so `source_id` is not unique in the registry.
   "Ungapped" drops `-` and `.` only and ignores case: lowercase letters are real residues. The rule
   (`ungap`) is copied in three scripts; `tests/test_ungap.py` keeps the copies equal.
 - `parent_id` — protein accession. **Reporting only. Never a scoring key** — collapsing to the
@@ -149,8 +151,8 @@ nextflow run . -profile test_pre_download,conda --outdir /tmp/pre_dl    # PRE vi
 
 `test_pre` and `test_pre_download` produce a byte-identical universe; they differ only in whether the
 databases arrive from `conf/test_pre.config`'s fixture paths or are fetched by the `DOWNLOAD_*`
-modules from `file://` fixture archives in `assets/fixtures/downloads/`. Both need `-profile conda`
-(the `DOWNLOAD_*` modules ship no container — see the TODO in each).
+modules from `file://` fixture archives in `assets/fixtures/downloads/`. Both run with
+`conda` or a container profile; `conf/base.config` mounts the folder of each `file://` link.
 
 ### Reference databases
 
@@ -183,27 +185,28 @@ and `pipeline_completion`.
 - **`workflows/pre.nf`** — parses the InterPro hierarchy, extracts metadata from however many
   member databases survived `--skip_*` (one keyed `DOWNLOAD_DBS.out.member_dbs` channel fanned out
   through one parameterised `EXTRACT_DB_METADATA`), samples families respecting tree structure,
-  emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then generates decoys via DIAMOND
-  BLASTP against SwissProt and emits `combined_decoy.faa` + `universe.sha256`.
+  emits `sampled_fasta/`, `combined_db.faa`, `id_registry.tsv`, then picks decoys (see
+  _Decoys_) and emits `combined_decoy.faa` + `universe.sha256`.
 - **`workflows/post.nf`** — samplesheet-driven, one `meta` map per row, per-`${meta.id}` publishDir.
   `VERIFY_UNIVERSE` runs once and scoring takes the registry from it, so no row is scored before it
-  passes. `PREPARE_RUN` then turns the row's MSAs (directory or tar.gz) into a flat, task-local `msas/` and
-  applies the ID gates; every scoring module reads that, so a rejected row publishes no score file.
+  passes. `SCORE_RUN` is one task per row: `bin/score_run.py` calls `prepare_run.py` (MSAs from a
+  directory or tar.gz, the ID gates, then `members.tsv` and `originals.tsv` with every resolved id) and
+  each scoring script's `main` in one process, so a rejected row publishes no score file.
   Jaccard, per-family P/R/F1, split/merge topology, decoy recruitment, coverage, scorecard,
   cross-run comparison, MultiQC.
 
 ### Layout
 
-- `modules/local/` — 30 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
+- `modules/local/` — 23 modules, each with `main.nf` + `environment.yml` + `meta.yml` + `tests/`, a
   `tag`, a `label` and a `stub:` block. `modules/nf-core/` — DIAMOND (`makedb`, `blastp`), MultiQC.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 26 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+- `bin/` — 28 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 16 Python test files (71 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 22 Python test files (102 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -216,7 +219,8 @@ There is no `versions.yml` and no collector process.
 
 - **`bin/` helper import.** Nextflow puts `bin/` on `PATH`, not `PYTHONPATH`. Modules that import
   `benchmark_ids` / `post_common` stage them as `path` inputs and start the script block with
-  `export PYTHONPATH="\$PWD:\${PYTHONPATH:-}"`. The `:-` matters: `.command.sh` runs under
+  `export PYTHONPATH="\$PWD:\${PYTHONPATH:-}"`. A new import of `score_run.py` or of a script it calls
+  goes into `ch_scoring_scripts` in `score_samples` too. The `:-` matters: `.command.sh` runs under
   `bash -ue`, so a bare `$PYTHONPATH` aborts the task when it is unset.
 - **Every `bin/*.py` needs `#!/usr/bin/env python3` and the executable bit.** Losing either fails at
   runtime (exit 126, or `sh` trying to run `import`), and no `-stub` run will catch it.
@@ -248,7 +252,7 @@ There is no `versions.yml` and no collector process.
   it against a bare `boolean` before the workflow's own coercion ever runs. Only the bare-flag form
   `--skip_pfam` survives a boolean-only schema.
 - **Alignment format is sniffed, never inferred from the extension.** Observed in the wild:
-  `.clipkit` (FASTA-formatted), `.aln`, `.fas`, `.fas.gz`, `.sto`, `.sto.gz`, `.faa`, `.fasta`, `.afa`.
+  `.clipkit` (FASTA-formatted), `.aln`, `.fas`, `.sto`, `.faa`, `.fasta`, `.afa`, each also as `.gz`.
   Detect Stockholm vs FASTA from the first non-blank line (`# STOCKHOLM` vs `>`); fall back to the
   extension only when sniffing is inconclusive. `.clipkit` says nothing about format.
 - **Match families to files by exact mapping from the metadata CSV, never by prefix** — `PF1`
@@ -258,9 +262,10 @@ There is no `versions.yml` and no collector process.
 
 | Param                    | Default | Meaning                                                                                                                                                                                                               |
 | ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `min_membership`         | 25      | minimum proteins per family to be sampled                                                                                                                                                                             |
+| `min_membership`         | 25      | minimum different (ungapped) sequences per family to be sampled                                                                                                                                                       |
 | `num_per_db`             | 50      | families sampled per database                                                                                                                                                                                         |
 | `num_decoys`             | 10000   | SwissProt decoys                                                                                                                                                                                                      |
+| `decoy_pool_factor`      | 3       | SwissProt candidates drawn per decoy; about 40 % pass every filter at the defaults, fewer in a larger pool                                                                                                            |
 | `seed`                   | `null`  | **nondeterministic by design.** A fresh random family pool per PRE run is the sampling design; cross-run comparability is enforced by `universe.sha256`, not by seeding. Set it only to reproduce a specific PRE run. |
 | `match_threshold`        | 0.5     | a reported family match (was `jaccard_similarity_threshold`)                                                                                                                                                          |
 | `association_threshold`  | 0.1     | an edge considered for split/merge topology                                                                                                                                                                           |
@@ -282,15 +287,14 @@ sample,tool,msa_dir,clustering_tsv,input_fasta,trace
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
 directory, or a `.tar.gz` / `.tgz` of it, not a seed MSA. `clustering_tsv` is optional; when present it drives `cluster_count` and
-cross-checks MSA completeness, and `INVESTIGATE_MATCHED_ORIGINALS` is gated on it declaratively via
-`ext.when = { meta.has_clustering }` in `conf/modules.config` — not by an `if` in the workflow.
+cross-checks MSA completeness, and `score_run.py` writes `investigation/` only for a row that has one.
 
-`input_fasta` is optional: the FASTA the tool consumed. `PREPARE_RUN` checks its records against the
+`input_fasta` is optional: the FASTA the tool consumed. `prepare_run.py` checks its records against the
 registry by sequence and the MSA members against it by id only, since tools trim and realign.
-`CALCULATE_DB_SEQUENCE_COVERAGE` reports the originals absent from it as `input_loss`.
+`calculate_db_sequence_coverage.py` reports the originals absent from it as `input_loss`.
 
 `trace` is optional: the Nextflow trace of the tool run, written with `conf/arms/trace.config`.
-`CALCULATE_RUNTIME` (after `PREPARE_RUN`, so a rejected run publishes none) writes `runtime.tsv`, one
+`calculate_runtime.py` (after the gates, so a rejected run publishes none) writes `runtime.tsv`, one
 row per sample, empty cells without a trace; `compare_benchmark_runs.py` left-joins them by `sample`.
 Wall time is the latest `complete` minus the earliest `submit` over tasks that are not `CACHED`
 (a cached row repeats the timestamps of the run that made it); the trace config writes both as
@@ -321,6 +325,32 @@ into five from one that merges five into one. Therefore:
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
 
+## Decoys
+
+A decoy must be a protein that belongs in no family, or the benchmark counts correct work as an
+error. The first rule, "no default DIAMOND hit to a sampled family", was not enough (universe of 150
+families, 10,000 decoys, 2026-12-24):
+
+- Decoys were relatives of each other. SwissProt is full of orthologs, so 5,148 of the 10,000 were
+  recruited by a real run, and 691 of its 918 families held decoys only.
+- 245 decoys matched a sampled family's own profile (`hmmsearch`, e-value up to 0.001).
+
+`GENERATE_DECOYS` therefore draws a pool, searches it once with DIAMOND against the families plus the
+pool itself, and once with one profile per family, and takes a random set without any relation. The
+e-value of 1 is deliberate: an unrelated protein lost by chance costs nothing. `--max-target-seqs 0`
+matters: with DIAMOND's default of 25, related pool proteins could hide a hit to a family. So does
+`--masking 0`: repeat masking hid zinc fingers, keratins and metallothioneins from each other. Profiles
+come from up to 200 members per family; on that universe they missed none of the hits with an e-value
+up to 0.01 that profiles of all members found.
+
+On the same sampled families, the same run (`standard_lv1`) recruits 25 decoys instead of 5,148, with 5
+decoy-only families instead of 691 and none mixed with curated sequences instead of 12. PRE takes about
+70 s longer for it (164 against 96 s on 12 cores).
+
+Two consequences. The composite does not compare with older universes: its split/merge part divides by
+the number of families, which decoy-only families inflated. And decoys are the SwissProt proteins with
+few relatives, shorter than the old ones (median 256 against 307 residues).
+
 ## NCBIFAM Note
 
 NCBIFAM has two family ID formats (`TIGRxxxxx`, `NFxxxxxx`) **and** two alignment formats. Its `.SEED`
@@ -333,14 +363,14 @@ extracted.
 
 ## Testing
 
-CI runs only the self-check, the Python tests (pipeline tests skipped) and `nextflow lint`. nf-tests
+CI runs only the self-checks, the Python tests (pipeline tests skipped) and `nextflow lint`. nf-tests
 run locally only: run the ones a change touches, and the workflow tests before a release.
 
 ```bash
 python3 bin/benchmark_ids.py                        # identity-core self-check
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-# 130 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
+# 119 nf-tests: real + stub per local module, id-collision cases, download link checks, 3 workflow stubs, 2 real PRE runs and real POST runs.
 # The `+` APPENDS the container profile to the base `test` profile from nf-test.config, which
 # supplies resourceLimits. Without the `+` it REPLACES it, and process_medium then asks for 36.GB
 # and never schedules.
@@ -377,13 +407,21 @@ and `nextflow lint` in check-only mode. Run them all with `pre-commit run --all-
 
 ## Documentation site
 
-`docs/` is a static GitHub Pages site (Settings → Pages → deploy from `main`, folder `/docs`) with
-educational material only — it explains the PRE stations, the tool-agnostic middle step and the POST
-stations, and tracks no real run. `index.html` renders everything from `docs/data.json`, so content
-edits are JSON edits; the station order in `data.json` _is_ the diagram order, and no coordinate
-needs touching to add or move a station.
+`docs/` is a static site, <https://vagkaratzas.github.io/benchmark-proteinfamilies/>: no build step, no
+framework, no request to another site. It explains PRE, the tool step and POST with toy data drawn in
+the browser, and holds no result of a real run. GitHub Pages serves the branch `gh-pages`, a copy of
+`docs/`; once `main` holds this folder, point Pages at `main`, folder `/docs`, and delete that branch.
 
-`fetch()` is blocked on `file://`, so preview it over HTTP:
+- `index.html` holds the text. How decoys are chosen is described only in `<p id="decoy-text">`.
+- `metrics.js` repeats the definitions of `calculate_family_metrics.py`, `analyze_splits_merges.py` and
+  `compute_scorecard.py`. Change it together with them, then run `node docs/metrics.check.js`.
+- `toy.js` is the toy universe, the toy family builders and the search; `app.js` draws the figures. The
+  tree figure repeats the blocking rule of `sample_interpro.py`.
+- `images/metromap_{light,dark}.svg` are draw.io exports of `images/metromap.drawio`, also shown in the
+  README. Redraw them when a step is added or removed.
+
+Keep everything computed from toy data labelled as a toy, the composite labelled exploratory, and the
+statement that the pipeline runs neither the tools nor the search loop. Preview:
 
 ```bash
 python3 -m http.server -d docs 8080   # then open http://localhost:8080/
@@ -397,12 +435,10 @@ python3 -m http.server -d docs 8080   # then open http://localhost:8080/
    limited to https) on 2026-12-18 gave 200 for six links and 404 for HAMAP's
    `.../hamap/old/hamap_alignments.tar.gz`; the provider's FTP no longer holds an alignment archive,
    so `skip_hamap` defaults to `true` and HAMAP needs `--hamap_db`. PANTHER moved to 20.0.
-2. **The download modules ship without a SHA-pinned container.** They declare conda +
-   `environment.yml` (curl, plus python for Pfam), but no digest could be resolved or verified
-   offline, and an invented one fails at runtime rather than at review. Under `-profile
-docker/singularity` they run on the host. Use `-profile conda`, or supply the paths directly.
-3. **The end-to-end benchmark against curated InterPro families has not been run** — it needs the
-   real reference databases, which are not on this machine.
+2. **The download container has run with Singularity only** (2026-12-24, all six modules, same universe
+   as with conda). The Docker image is built from the same package list and has not been run.
+3. **The end-to-end benchmark has run on one set of families only** (seed 20261219, 150 families), with
+   the old decoys for all arms and with the new ones for `standard_lv1`.
 4. **The scorecard composite and `association_threshold = 0.1` are heuristics**, labelled
    EXPLORATORY until tuned on real runs with a threshold-sensitivity sweep. `min_intersection_size`
    blunts the worst of it but does not remove the arbitrariness.

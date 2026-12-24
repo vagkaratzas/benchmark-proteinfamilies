@@ -75,6 +75,7 @@ workflow PIPELINE_INITIALISATION {
         min_membership       : params.min_membership,
         num_per_db           : params.num_per_db,
         num_decoys           : params.num_decoys,
+        decoy_pool_factor    : params.decoy_pool_factor,
         min_intersection_size: params.min_intersection_size
     ].each { name, value ->
         if (value == null) {
@@ -109,6 +110,7 @@ workflow PIPELINE_INITIALISATION {
       min_membership          : ${params.min_membership}
       num_per_db              : ${params.num_per_db}
       num_decoys              : ${params.num_decoys}
+      decoy_pool_factor       : ${params.decoy_pool_factor}
       seed                    : ${params.seed != null ? params.seed : 'unset (PRE draws one and records it)'}
 
     POST parameters:

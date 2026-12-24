@@ -246,7 +246,10 @@ def combine_fastas(
                 f"{row['universe_id']}"
             )
         family_numbers.append(int(match.group(1)))
-    family_by_source = {row["source_id"]: row for row in kept_family_rows}
+    # One curated alignment may hold several sequences under one id, so a source id is not unique.
+    family_by_source = {}
+    for row in kept_family_rows:
+        family_by_source.setdefault(row["source_id"], {})[row["seq_sha1"]] = row
     family_parent_ids = {
         row["parent_id"]
         for row in kept_family_rows
@@ -257,8 +260,9 @@ def combine_fastas(
         name = clean_id(record.id)
         seq = ungap(str(record.seq))
         # A cleaned id names one sequence: among decoys and against the families' source ids.
-        family = family_by_source.get(name)
-        if family is not None and family["seq_sha1"] != sha1_of(seq):
+        same_id = family_by_source.get(name)
+        if same_id and sha1_of(seq) not in same_id:
+            family = next(iter(same_id.values()))
             raise ValueError(
                 f"Decoy {record.id!r} and family sequence {family['universe_id']} share the "
                 f"cleaned id {name!r} but differ in sequence"

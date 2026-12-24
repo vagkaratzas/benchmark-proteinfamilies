@@ -75,9 +75,11 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - `msa_dir` in the POST samplesheet may be a `.tar.gz` / `.tgz` of the MSAs, as proteinfamilies 3.0.0
   ships them (`<id>_full_msas.tar.gz`): regular files only, all at the top level or all under one top
   directory. Links, devices, absolute or `..` paths and deeper nesting fail the run.
-- `PREPARE_RUN`, a first POST step per samplesheet row. It applies the `max_unmapped_fraction`,
+- `SCORE_RUN`, one POST task per samplesheet row that computes every score of the run (it was 11
+  tasks). In a sweep of 20 runs on a universe of 30,281 sequences it takes 3.4 instead of 38.8 CPU
+  seconds per run, and 39 instead of 188 seconds in all. It first applies the `max_unmapped_fraction`,
   `max_ambiguous_fraction` and `min_universe_coverage` gates before any scoring, so a rejected row
-  publishes no score files (the other modules used to publish theirs). A row with no MSA records, with
+  publishes no score files. A row with no MSA records, with
   a record that has a header and no sequence (a truncated file), or with two files for one family
   (`family_1.faa` and `family_1.sto`), now fails; the first used to
   score as 0 % unmapped. Files whose extension is not a known alignment one are named in a warning in
@@ -104,12 +106,28 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
   `multi_family_fraction` (share of the recruited sequences in two or more families). The F1 scores
   take the best family per original, so near-copies of a family cost a tool nothing there. Not part of
   the composite.
+- `paired_comparison.csv`: every two runs of a samplesheet over the same curated families, with the mean
+  difference of the best F1, a seeded 95 % bootstrap interval and better / worse / within 0.01 counts,
+  overall and per `db_layer`.
+- Decoy contamination: `curated_count` and `contaminating_decoy_count` in `decoy_stats.csv`;
+  `contaminating_decoy_rows`, `n_contaminated_families` and `n_decoy_only_families` in
+  `benchmark_comparison.csv`. Not part of the composite.
+- Warnings of a scoring task (low universe coverage, skipped files) also reach the pipeline log.
 - `--min_universe_coverage`, `--min_intersection_size`, `--association_threshold`,
   `--scorecard_weights`.
+- Stricter decoys. A decoy used to be any SwissProt protein without a default DIAMOND hit to a sampled
+  family; now it is related neither to a sampled family (sensitive DIAMOND search, plus a profile search
+  with FAMSA and HMMER) nor to another decoy, so decoys hardly form families of their own.
+  `pre/decoys/decoy_selection.tsv` counts what each filter dropped, and PRE fails when it finds fewer
+  than `--num_decoys`. New parameter `--decoy_pool_factor` (default 3). The same `--seed` now gives
+  other decoys; the sampled families stay the same. On one universe, a proteinfamilies run recruited 25
+  of 10,000 decoys instead of 5,148. Composite scores do not compare with those of older universes.
+- An [interactive guide](https://vagkaratzas.github.io/benchmark-proteinfamilies/) (`docs/`) and a metro
+  map in the README.
 - nf-core conformance: `nextflow_schema.json` + nf-schema validation, `pipeline_initialisation` /
   `pipeline_completion`, `tag` and `stub:` on every local module, `meta.yml` per module, pinned
   containers, `tower.yml`, `seqera` profile.
-- Tests, none in v1.0.0: 132 nf-tests, 71 Python tests, a `benchmark_ids.py` self-check, and three
+- Tests, none in v1.0.0: 119 nf-tests, 102 Python tests, a `benchmark_ids.py` self-check, and three
   offline fixture profiles (`test`, `test_pre`, `test_pre_download`).
 - `conf/arms/linclust2.config`, for benchmarking proteinfamilies 3.0.1 with MMseqs2's default
   Linclust2: the six `ext.args` selectors of its `conf/modules.config` without
@@ -120,6 +138,11 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Changed
 
+- `min_membership` counts the different sequences of a family, as extraction keeps them. It counted
+  repeats too, so 708 of 7,231 NCBIFAM families passed the default of 25 with fewer. The same `--seed`
+  now samples other families.
+- Faster PRE preparation with the same result: about 3x from the first download to the sampled
+  families.
 - POST is tool-agnostic: `db_layer`s derived from the data instead of a hardcoded
   `["pfam","panther","ncbifam","hamap"]`, and alignment format sniffed from the first non-blank line
   instead of the extension.
@@ -139,6 +162,20 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Fixed
 
+- The POST report put all tables into one mixed section, and its plots drew one bar per tool, summing
+  the runs of a parameter sweep. Each table now has its section and each run its bar.
+- A gzipped `input_fasta` or `clustering_tsv` failed with a `UnicodeDecodeError`.
+- `--scorecard_weights` accepted negative and `NaN` weights, which gave a composite above 1 or none.
+- The download modules had no container, so under a container profile they ran with whatever `curl` and
+  `python` the host had. They now pin one, and the folder of a `file://` link is mounted into it.
+- PRE files that change while POST runs (a PRE rerun into the same folder) mixed two universes in one
+  report; the run now fails.
+- PRE paths of POST were read as glob patterns. They are now literal, and a full path holding any of
+  `$ * ? [ ] { } \` is rejected, as in the samplesheet.
+- Gzipped alignments other than `.fasta.gz`, `.fas.gz` and `.sto.gz` were skipped with a warning.
+- A trace whose last row is cut short stopped the run; that task now counts as incomplete.
+- A sample named `comparison` or `multiqc` published its scores inside the report folder; both names
+  are now rejected.
 - The POST MultiQC step failed on every run with `Missing output file(s) multiqc_data`: MultiQC names the
   data folder after the report file, so the module now expects `multiqc_report_data`.
 - A source accession that looks like an opaque id (`bm0000001` on row `bm0000002`) made that id
@@ -175,7 +212,12 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - DIAMOND `makedb` was pinned to 2.1.8 while `blastp` was on 2.1.11.
 - Two records whose cleaned ids collide (`A.B/1-40` and `A_B/1-40`), among families, among decoys,
   or a decoy against a family, kept the first sequence and dropped the other silently; now they
-  share one id only if their sequences are equal, and PRE fails otherwise, naming both.
+  share one id only if their sequences are equal, and PRE fails if two files disagree, naming both. A
+  header repeated inside one alignment (NCBIFAM NF040854 holds two trims of three proteins) gives each
+  sequence its own universe id; it used to stop about one default run in ten.
+- An InterPro name starting with a double quote could swallow the candidate rows after it.
+- A database file that could not be read was skipped as malformed, which silently shrank the pool of
+  families; PRE now stops.
 - A family key matching two alignment files (`NF000001.1.SEED` and `NF000001.2.SEED`) was counted
   twice, with the membership filter keeping the last count, and extraction read either file; PRE
   now fails naming both.

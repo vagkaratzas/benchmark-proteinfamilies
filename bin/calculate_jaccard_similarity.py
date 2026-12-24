@@ -8,27 +8,24 @@ Jaccard is symmetric and one-to-one: it says how well two families pair up, but 
 tool that split one curated family into five from one that merged five into one. That is what
 analyze_splits_merges.py is for -- do not read this score as a topology metric.
 
-Aborts if too many of the tool's IDs came back unmapped or ambiguous (`--max_unmapped_fraction`,
-`--max_ambiguous_fraction`), because a low score caused by broken ID resolution looks exactly like
-a low score caused by a bad tool.
+`jaccard_qc.tsv` records how many of the tool's IDs did not resolve; prepare_run.py has already
+rejected a run with too many of them.
 """
 
 import argparse
 import csv
-import multiprocessing as mp
-import os
 import statistics
+from collections import Counter
 from pathlib import Path
 
 from benchmark_ids import load_registry, resolve
 from post_common import (
-    discover_alignment_files,
-    family_files_from_metadata,
     id_fractions,
-    resolve_records,
-    strip_known_extension,
+    load_generated_families,
+    load_original_families,
+    open_text,
+    rejected_rows,
     verify_universe_checksum,
-    warn_and_gate,
     write_rejected,
 )
 
@@ -38,19 +35,10 @@ def parse_args():
         description="Calculate Jaccard similarity between use-case MSAs and original family FASTAs."
     )
     parser.add_argument(
-        "--use_case_dir",
-        required=True,
-        help="Folder containing use-case MSA files.",
+        "--members", required=True, help="members.tsv of prepare_run.py."
     )
     parser.add_argument(
-        "--original_base_dir",
-        required=True,
-        help="Base folder containing original family FASTA files organized by database.",
-    )
-    parser.add_argument(
-        "--metadata",
-        required=True,
-        help="Sampled metadata CSV with at least db and dbkey columns.",
+        "--originals", required=True, help="originals.tsv of prepare_run.py."
     )
     parser.add_argument(
         "--id_registry", required=True, help="PRE id_registry.tsv for ID resolution."
@@ -86,15 +74,6 @@ def parse_args():
         default=0.5,
         help="Similarity threshold to filter matches (default: 0.5).",
     )
-    parser.add_argument("--max_unmapped_fraction", type=float, default=0.05)
-    parser.add_argument("--max_ambiguous_fraction", type=float, default=0.01)
-    parser.add_argument("--min_universe_coverage", type=float, default=None)
-    parser.add_argument(
-        "--num_workers",
-        type=int,
-        default=os.cpu_count() or 1,
-        help="Number of worker processes for use-case family parsing.",
-    )
     return parser.parse_args()
 
 
@@ -102,67 +81,6 @@ def jaccard_similarity(set1, set2):
     intersection = set1 & set2
     union = set1 | set2
     return len(intersection) / len(union) if union else 0.0
-
-
-def load_original_families(original_base_dir, metadata, registry):
-    originals = {}
-    original_index = {}
-    for db_layer, family, path, _row in family_files_from_metadata(
-        original_base_dir, metadata
-    ):
-        members, _frags, unmapped, ambiguous, _n_raw = resolve_records(
-            path,
-            registry,
-            f"original:{db_layer}/{family}",
-            fail_on_unresolved=True,
-        )
-        if unmapped or ambiguous:
-            raise ValueError(f"Unresolved original IDs in {path}")
-        key = (db_layer, family)
-        originals[key] = {
-            "db_layer": db_layer,
-            "family": family,
-            "path": path,
-            "members": members,
-        }
-        for universe_id in members:
-            original_index.setdefault(universe_id, set()).add(key)
-    return originals, original_index
-
-
-_WORKER_REGISTRY = None
-_WORKER_ORIGINALS = None
-_WORKER_ORIGINAL_INDEX = None
-_WORKER_THRESHOLD = None
-_WORKER_SAMPLE = None
-_WORKER_TOOL = None
-_WORKER_UNIVERSE_SHA256 = None
-
-
-def init_worker(
-    registry,
-    originals,
-    original_index,
-    similarity_threshold,
-    sample,
-    tool,
-    universe_sha256,
-):
-    global _WORKER_REGISTRY
-    global _WORKER_ORIGINALS
-    global _WORKER_ORIGINAL_INDEX
-    global _WORKER_THRESHOLD
-    global _WORKER_SAMPLE
-    global _WORKER_TOOL
-    global _WORKER_UNIVERSE_SHA256
-
-    _WORKER_REGISTRY = registry
-    _WORKER_ORIGINALS = originals
-    _WORKER_ORIGINAL_INDEX = original_index
-    _WORKER_THRESHOLD = similarity_threshold
-    _WORKER_SAMPLE = sample
-    _WORKER_TOOL = tool
-    _WORKER_UNIVERSE_SHA256 = universe_sha256
 
 
 def candidate_original_keys(members, originals, original_index, similarity_threshold):
@@ -175,51 +93,27 @@ def candidate_original_keys(members, originals, original_index, similarity_thres
     return candidates
 
 
-def process_use_case_file(use_case_fasta):
-    use_case_fasta = Path(use_case_fasta)
-    use_case_basename = strip_known_extension(use_case_fasta.name)
-    members, fragments, unmapped, ambiguous, n_raw = resolve_records(
-        use_case_fasta,
-        _WORKER_REGISTRY,
-        f"use_case:{use_case_basename}",
-    )
-
+def similarity_rows(generated, originals, original_index, universe_sha256, args):
     rows = []
     for key in candidate_original_keys(
-        members, _WORKER_ORIGINALS, _WORKER_ORIGINAL_INDEX, _WORKER_THRESHOLD
+        generated["members"], originals, original_index, args.similarity_threshold
     ):
-        original = _WORKER_ORIGINALS[key]
-        similarity = jaccard_similarity(members, original["members"])
-        if similarity >= _WORKER_THRESHOLD:
+        original = originals[key]
+        similarity = jaccard_similarity(generated["members"], original["members"])
+        if similarity >= args.similarity_threshold:
             rows.append(
                 {
-                    "sample": _WORKER_SAMPLE,
-                    "tool": _WORKER_TOOL,
-                    "universe_sha256": _WORKER_UNIVERSE_SHA256,
-                    "use_case_basename": use_case_basename,
+                    "sample": args.sample,
+                    "tool": args.tool,
+                    "universe_sha256": universe_sha256,
+                    "use_case_basename": generated["family"],
                     "original_basename": original["family"],
                     "similarity_score": f"{similarity:.3f}",
                     "use_case_layer": "use_case",
                     "db_layer": original["db_layer"],
                 }
             )
-
-    rows.sort(
-        key=lambda row: (
-            row["use_case_basename"],
-            row["db_layer"],
-            row["original_basename"],
-            row["similarity_score"],
-        )
-    )
-    return {
-        "members": members,
-        "fragments": fragments,
-        "unmapped": unmapped,
-        "ambiguous": ambiguous,
-        "n_raw": n_raw,
-        "rows": rows,
-    }
+    return rows
 
 
 def resolve_cluster_observations(cluster_file, registry):
@@ -231,7 +125,7 @@ def resolve_cluster_observations(cluster_file, registry):
     if not path.exists() or path.stat().st_size == 0:
         return unmapped, ambiguous
 
-    with path.open() as handle:
+    with open_text(path) as handle:
         for line in handle:
             if not line.strip():
                 continue
@@ -312,8 +206,6 @@ def write_qc(
             }
         )
 
-    return unmapped_fraction, ambiguous_fraction, universe_coverage
-
 
 def main():
     args = parse_args()
@@ -321,46 +213,33 @@ def main():
         args.pre_universe_fasta, args.pre_universe_sha256
     )
     registry = load_registry(args.id_registry, args.pre_universe_fasta)
-    originals, original_index = load_original_families(
-        args.original_base_dir, args.metadata, registry
-    )
+    originals = {
+        (original["db_layer"], original["family"]): original
+        for original in load_original_families(args.originals)
+    }
+    original_index = {}
+    for key, original in originals.items():
+        for universe_id in original["members"]:
+            original_index.setdefault(universe_id, set()).add(key)
 
     all_members = set()
     all_fragments = {}
     all_unmapped = []
     all_ambiguous = []
     n_raw_total = 0
-    use_case_files = discover_alignment_files(args.use_case_dir)
-    num_workers = max(1, args.num_workers)
-
-    worker_args = (
-        registry,
-        originals,
-        original_index,
-        args.similarity_threshold,
-        args.sample,
-        args.tool,
-        universe_sha256,
-    )
-
-    if num_workers == 1 or len(use_case_files) <= 1:
-        init_worker(*worker_args)
-        use_case_results = [process_use_case_file(path) for path in use_case_files]
-    else:
-        with mp.Pool(
-            processes=num_workers, initializer=init_worker, initargs=worker_args
-        ) as pool:
-            use_case_results = pool.map(process_use_case_file, use_case_files)
-
     output_rows = []
-    for result in use_case_results:
-        n_raw_total += result["n_raw"]
-        all_members.update(result["members"])
-        all_unmapped.extend(result["unmapped"])
-        all_ambiguous.extend(result["ambiguous"])
-        for universe_id, count in result["fragments"].items():
+    for generated in load_generated_families(args.members):
+        rows = generated["rows"]
+        n_raw_total += len(rows)
+        all_members |= generated["members"]
+        all_unmapped += rejected_rows(rows, "unmapped")
+        all_ambiguous += rejected_rows(rows, "ambiguous")
+        raw_ids = {(row["universe_id"], row["raw_id"]) for row in rows}
+        for universe_id, count in Counter(uid for uid, _raw in raw_ids if uid).items():
             all_fragments[universe_id] = max(all_fragments.get(universe_id, 0), count)
-        output_rows.extend(result["rows"])
+        output_rows += similarity_rows(
+            generated, originals, original_index, universe_sha256, args
+        )
 
     output_rows.sort(
         key=lambda row: (
@@ -394,7 +273,7 @@ def main():
     )
     write_rejected(args.unmapped_file, all_unmapped + cluster_unmapped)
     write_rejected(args.ambiguous_file, all_ambiguous + cluster_ambiguous)
-    unmapped_fraction, ambiguous_fraction, universe_coverage = write_qc(
+    write_qc(
         args.qc_file,
         args,
         universe_sha256,
@@ -405,7 +284,6 @@ def main():
         all_unmapped,
         all_ambiguous,
     )
-    warn_and_gate(args, unmapped_fraction, ambiguous_fraction, universe_coverage)
 
 
 if __name__ == "__main__":

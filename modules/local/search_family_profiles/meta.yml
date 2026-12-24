@@ -1,0 +1,66 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "search_family_profiles"
+description: "Build a profile of every sampled family and search the decoy candidates with it."
+keywords:
+  - hmmer
+  - decoy
+  - protein family
+tools:
+  - "search_family_profiles":
+      description: "Build a profile of every sampled family and search the decoy candidates with it."
+      homepage: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/search_family_profiles/"
+      documentation: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/search_family_profiles/"
+      tool_dev_url: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/search_family_profiles/"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'decoy_pool' ]`
+    - pool:
+        type: file
+        description: "Decoy candidates."
+        pattern: "*.fasta"
+  - - alignments:
+        type: file
+        description: "Folder with one aligned FASTA per family."
+        pattern: "alignments"
+output:
+  hits:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'decoy_pool' ]`
+      - "profile_hits.tbl":
+          type: file
+          description: "hmmsearch target table of all profiles, without comment lines."
+          pattern: "profile_hits.tbl"
+  versions_hmmer:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - hmmer:
+          type: string
+          description: The tool name
+      - hmmsearch -h | sed '2!d;s/^# HMMER *//;s/ .*//':
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - hmmer:
+          type: string
+          description: The tool name
+      - hmmsearch -h | sed '2!d;s/^# HMMER *//;s/ .*//':
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@vagkaratzas"
+maintainers:
+  - "@vagkaratzas"

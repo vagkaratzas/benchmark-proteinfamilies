@@ -170,7 +170,7 @@
                 },
                 "min_membership": {
                     "type": ["integer", "string"],
-                    "description": "Minimum InterPro family membership count retained for PRE sampling. Must be greater than zero.",
+                    "description": "Minimum number of different sequences, compared without gaps, that a family needs to be sampled by PRE. Must be greater than zero.",
                     "default": 25,
                     "minimum": 1,
                     "pattern": "^-?\\d+$",
@@ -188,6 +188,14 @@
                     "type": ["integer", "string"],
                     "description": "Number of SwissProt decoy sequences to sample in PRE mode. Must be greater than zero.",
                     "default": 10000,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "decoy_pool_factor": {
+                    "type": ["integer", "string"],
+                    "description": "SwissProt proteins drawn as candidates per decoy asked for. Raise it when PRE reports too few unrelated decoys; the decoy searches get slower.",
+                    "default": 3,
                     "minimum": 1,
                     "pattern": "^-?\\d+$",
                     "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."

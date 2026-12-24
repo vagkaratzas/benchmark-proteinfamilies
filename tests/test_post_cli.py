@@ -53,6 +53,22 @@ class PostCliTest(unittest.TestCase):
         )
         return result.returncode, result.stdout + result.stderr
 
+    def test_a_pre_file_that_changes_during_the_run_fails_it(self):
+        metadata = self.pre / "updated_sampled_metadata.csv"
+        config = self.run_dir / "touch.config"
+        config.write_text(
+            f"process {{ withName: 'SCORE_RUN' {{ beforeScript = 'touch {metadata}' }} }}\n"
+        )
+        code, output = self.post("-c", str(config))
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("The PRE files changed while POST was reading them", output)
+
+    def test_a_pre_path_that_the_shell_would_expand_fails(self):
+        self.pre = self.pre.rename(self.run_dir / "pre[1]")
+        code, output = self.post()
+        self.assertNotEqual(code, 0, output)
+        self.assertIn("The full path of a PRE file must not contain", output)
+
     def test_min_universe_coverage_is_accepted_and_applied(self):
         code, output = self.post("--min_universe_coverage", "0.9")
         self.assertNotEqual(code, 0, output)

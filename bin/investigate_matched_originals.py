@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Per-cluster diagnostics for the curated families a tool matched.
 
-Diagnostic output only: nothing here feeds a score. Requires a clustering TSV, so the module is
-gated on `meta.has_clustering` in conf/modules.config.
+Diagnostic output only: nothing here feeds a score. Requires a clustering TSV, so score_run.py
+calls it only for a row that has one.
 """
 
 import argparse
@@ -13,10 +13,10 @@ from pathlib import Path
 
 from benchmark_ids import load_registry, resolve
 from post_common import (
-    discover_alignment_files,
-    family_files_from_metadata,
-    resolve_records,
-    strip_known_extension,
+    load_generated_families,
+    load_original_families,
+    open_text,
+    rejected_rows,
     verify_universe_checksum,
 )
 
@@ -29,12 +29,10 @@ def parse_args():
         description="Summarise sampled original families against generated MSA membership."
     )
     parser.add_argument(
-        "--db_folder",
-        required=True,
-        help="Path to sampled FASTA folder with DB subfolders.",
+        "--members", required=True, help="members.tsv of prepare_run.py."
     )
     parser.add_argument(
-        "--msa_dir", required=True, help="Generated full-family MSA folder."
+        "--originals", required=True, help="originals.tsv of prepare_run.py."
     )
     parser.add_argument(
         "--cluster_file",
@@ -72,24 +70,18 @@ def load_interpro_csv(path):
     return interpro_map
 
 
-def load_use_case_data(folder, registry):
+def load_use_case_data(members_tsv):
     use_case_sets = {}
     use_case_index = defaultdict(set)
     all_members = set()
     unresolved = []
-    for path in discover_alignment_files(folder):
-        members, _frags, unmapped, ambiguous, _n_raw = resolve_records(
-            path,
-            registry,
-            f"use_case:{strip_known_extension(path.name)}",
-        )
-        use_case_name = strip_known_extension(path.name)
-        use_case_sets[use_case_name] = members
-        for universe_id in members:
-            use_case_index[universe_id].add(use_case_name)
-        all_members.update(members)
-        unresolved.extend(unmapped)
-        unresolved.extend(ambiguous)
+    for family in load_generated_families(members_tsv):
+        use_case_sets[family["family"]] = family["members"]
+        for universe_id in family["members"]:
+            use_case_index[universe_id].add(family["family"])
+        all_members |= family["members"]
+        unresolved += rejected_rows(family["rows"], "unmapped")
+        unresolved += rejected_rows(family["rows"], "ambiguous")
     return use_case_sets, use_case_index, all_members, unresolved
 
 
@@ -106,20 +98,24 @@ def resolve_cluster_id(raw_id, registry):
 
 def load_cluster_file(cluster_file, registry):
     member_to_cluster = {}
-    cluster_sizes = defaultdict(list)
     unresolved = []
 
     if not cluster_file:
-        return member_to_cluster, cluster_sizes, unresolved
+        return member_to_cluster, unresolved
     path = Path(cluster_file)
     if not path.exists() or path.stat().st_size == 0:
-        return member_to_cluster, cluster_sizes, unresolved
+        return member_to_cluster, unresolved
 
-    with path.open() as handle:
-        for line in handle:
+    with open_text(path) as handle:
+        for number, line in enumerate(handle, start=1):
             if not line.strip():
                 continue
-            rep_raw, member_raw = line.rstrip("\n").split()[:2]
+            fields = line.split()
+            if len(fields) < 2:
+                raise SystemExit(
+                    f"clustering_tsv line {number} needs two columns, representative and member"
+                )
+            rep_raw, member_raw = fields[:2]
             rep, rep_error = resolve_cluster_id(rep_raw, registry)
             member, member_error = resolve_cluster_id(member_raw, registry)
             if rep_error:
@@ -129,41 +125,29 @@ def load_cluster_file(cluster_file, registry):
             if rep is None or member is None:
                 continue
             member_to_cluster[member] = rep
-            cluster_sizes[rep].append(member)
 
-    return member_to_cluster, cluster_sizes, unresolved
+    return member_to_cluster, unresolved
 
 
-def average_registry_length(seq_set, registry):
-    lengths = [
-        int(registry.rows[universe_id].get("ungapped_len", "0") or 0)
-        for universe_id in seq_set
-    ]
+def average_length(rows):
+    lengths = [int(row["ungapped_len"] or 0) for row in rows]
     return sum(lengths) / len(lengths) if lengths else 0
 
 
 def analyze_family(
-    family_name,
-    db,
-    fasta_path,
-    registry,
+    original,
     member_to_cluster,
-    cluster_sizes,
     use_case_sets,
     use_case_index,
     cluster_log,
     match_log,
 ):
-    seq_set, _frags, _unmapped, _ambiguous, _n_raw = resolve_records(
-        fasta_path,
-        registry,
-        f"original:{db}/{family_name}",
-        fail_on_unresolved=True,
-    )
-    avg_length = average_registry_length(seq_set, registry)
+    family_name = original["family"]
+    seq_set = original["members"]
+    avg_length = average_length(original["rows"])
 
     fam_clusters = defaultdict(list)
-    for seq_id in seq_set:
+    for seq_id in sorted(seq_set):
         if seq_id in member_to_cluster:
             cluster = member_to_cluster[seq_id]
             fam_clusters[cluster].append(seq_id)
@@ -239,9 +223,9 @@ def main():
     registry = load_registry(args.id_registry, args.pre_universe_fasta)
     interpro_map = load_interpro_csv(args.metadata)
     use_case_sets, use_case_index, msa_members, msa_unresolved = load_use_case_data(
-        args.msa_dir, registry
+        args.members
     )
-    member_to_cluster, cluster_sizes, cluster_unresolved = load_cluster_file(
+    member_to_cluster, cluster_unresolved = load_cluster_file(
         args.cluster_file, registry
     )
     missing_fraction = cluster_missing_fraction(member_to_cluster, msa_members)
@@ -263,16 +247,10 @@ def main():
             handle.write("\n")
 
     results = []
-    for db, family, path, _row in family_files_from_metadata(
-        args.db_folder, args.metadata
-    ):
+    for original in load_original_families(args.originals):
         family_name, cluster_count, avg_length, tag, seq_set = analyze_family(
-            family,
-            db,
-            path,
-            registry,
+            original,
             member_to_cluster,
-            cluster_sizes,
             use_case_sets,
             use_case_index,
             args.cluster_log,
@@ -287,7 +265,7 @@ def main():
                 "membership_source": "MSA",
                 "family": family_name,
                 "interpro_id": interpro.get("interpro_id", ""),
-                "db": interpro.get("db", db),
+                "db": interpro.get("db", original["db_layer"]),
                 "total_sequences": len(seq_set),
                 "cluster_count": cluster_count,
                 "avg_length": round(avg_length, 2),

@@ -38,6 +38,7 @@ workflow BENCHMARK_PROTEINFAMILIES {
             params.min_membership,
             params.num_per_db,
             params.num_decoys,
+            params.decoy_pool_factor,
             coerceSeed(params.seed)
         )
     }

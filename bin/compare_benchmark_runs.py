@@ -4,6 +4,9 @@
 The ranking is EXPLORATORY. Rank 1 is the highest composite_exploratory value;
 sorting is descending by composite_exploratory, then ascending by sample/tool to
 make ties deterministic.
+
+The paired comparison takes the best F1 of every curated family in both runs, 0 for a family a run
+missed, so the families' own difficulty cancels out of the difference.
 """
 
 import argparse
@@ -11,7 +14,28 @@ import csv
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
+
+from post_common import family_files_from_metadata
+
+BOOTSTRAP_DRAWS = 5000
+BOOTSTRAP_SEED = 1
+SAME_F1_MARGIN = 0.01
+PAIRED_FIELDS = [
+    "run_a",
+    "run_b",
+    "db_layer",
+    "n_families",
+    "mean_best_f1_a",
+    "mean_best_f1_b",
+    "mean_difference",
+    "ci95_low",
+    "ci95_high",
+    "n_a_better",
+    "n_a_worse",
+    "n_within_margin",
+]
 
 
 def parse_args():
@@ -23,7 +47,11 @@ def parse_args():
     parser.add_argument("--split_merge_summaries", nargs="+", required=True)
     parser.add_argument("--db_coverage_files", nargs="*", default=[])
     parser.add_argument("--runtime_files", nargs="*", default=[])
+    parser.add_argument("--decoy_stats", nargs="+", required=True)
+    parser.add_argument("--original_base_dir", required=True)
+    parser.add_argument("--metadata", required=True)
     parser.add_argument("--output_csv", required=True)
+    parser.add_argument("--paired_csv", default="paired_comparison.csv")
     parser.add_argument("--mqc_csv", default="benchmark_comparison_mqc.csv")
     parser.add_argument(
         "--f1_jaccard_plot",
@@ -53,7 +81,84 @@ def rows_from_files(paths, delimiter="\t"):
     return rows
 
 
-def comparison_frame(scorecards, split_summaries, runtimes=()):
+def decoy_contamination(decoy_rows):
+    """Per run: decoy rows in families with curated sequences, those families, decoy-only ones."""
+    totals = {}
+    for row in decoy_rows:
+        total = totals.setdefault(
+            row["sample"],
+            {
+                "sample": row["sample"],
+                "contaminating_decoy_rows": 0,
+                "n_contaminated_families": 0,
+                "n_decoy_only_families": 0,
+            },
+        )
+        contaminating = int(row["contaminating_decoy_count"])
+        total["contaminating_decoy_rows"] += contaminating
+        total["n_contaminated_families"] += contaminating > 0
+        total["n_decoy_only_families"] += int(row["decoy_count"]) > contaminating
+    return list(totals.values())
+
+
+def paired_rows(samples, metric_rows, families):
+    """Compare every two runs over the same curated families, `samples` in rank order."""
+    column = {key: index for index, key in enumerate(families)}
+    run = {sample: index for index, sample in enumerate(samples)}
+    best = np.zeros((len(samples), len(families)))
+    for row in metric_rows:
+        cell = run[row["sample"]], column[row["db_layer"], row["original_family"]]
+        best[cell] = max(best[cell], float(row["f1"]))
+
+    layers = np.array([db_layer for db_layer, _family in families])
+    rows = []
+    for layer in ["all", *sorted(set(layers))]:
+        f1 = best if layer == "all" else best[:, layers == layer]
+        n_families = f1.shape[1]
+        # One set of draws for all pairs: how often each family is drawn, per draw.
+        rng = np.random.default_rng(BOOTSTRAP_SEED)
+        draws = rng.integers(0, n_families, (BOOTSTRAP_DRAWS, n_families))
+        weights = np.array([np.bincount(d, minlength=n_families) for d in draws])
+        means = f1 @ weights.T / n_families
+        for a in range(len(samples) - 1):
+            lows, highs = np.percentile(means[a] - means[a + 1 :], [2.5, 97.5], axis=1)
+            for b, low, high in zip(range(a + 1, len(samples)), lows, highs):
+                # The F1 table holds six decimals, so anything finer is float noise.
+                difference = np.round(f1[a] - f1[b], 6)
+                better = int((difference > SAME_F1_MARGIN).sum())
+                worse = int((difference < -SAME_F1_MARGIN).sum())
+                rows.append(
+                    {
+                        "run_a": samples[a],
+                        "run_b": samples[b],
+                        "db_layer": layer,
+                        "n_families": n_families,
+                        "mean_best_f1_a": f"{f1[a].mean():.6f}",
+                        "mean_best_f1_b": f"{f1[b].mean():.6f}",
+                        "mean_difference": f"{difference.mean():.6f}",
+                        "ci95_low": f"{low:.6f}",
+                        "ci95_high": f"{high:.6f}",
+                        "n_a_better": better,
+                        "n_a_worse": worse,
+                        "n_within_margin": n_families - better - worse,
+                    }
+                )
+    return rows
+
+
+def write_paired(path, rows):
+    with Path(path).open("w", newline="") as handle:
+        handle.write(
+            "# best F1 per curated family, a missed family = 0; difference = run_a - run_b; "
+            f"95% interval of {BOOTSTRAP_DRAWS} bootstrap draws of the families, "
+            f"seed {BOOTSTRAP_SEED}; margin {SAME_F1_MARGIN}\n"
+        )
+        writer = csv.DictWriter(handle, fieldnames=PAIRED_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def comparison_frame(scorecards, split_summaries, runtimes=(), decoys=()):
     score_df = pd.DataFrame(scorecards)
     split_df = pd.DataFrame(split_summaries)
     if score_df.empty:
@@ -98,6 +203,9 @@ def comparison_frame(scorecards, split_summaries, runtimes=()):
         runtime_df = runtime_df.drop(columns=["tool"]).drop_duplicates("sample")
         merged = merged.merge(runtime_df, on="sample", how="left")
 
+    if decoys:
+        merged = merged.merge(pd.DataFrame(decoys), on="sample", how="left")
+
     merged = merged.sort_values(
         ["composite_exploratory", "sample", "tool"],
         ascending=[False, True, True],
@@ -128,7 +236,12 @@ def blank_plot(path, message):
     plt.close(fig)
 
 
-def plot_f1_jaccard(rows, output_path):
+def plot_width(n_runs, per_run):
+    # Matplotlib refuses an image over 65,536 pixels wide.
+    return min(max(8, n_runs * per_run), 100)
+
+
+def plot_f1_jaccard(rows, output_path, samples):
     frame = pd.DataFrame(rows)
     if frame.empty:
         blank_plot(output_path, "No family metric rows")
@@ -136,30 +249,29 @@ def plot_f1_jaccard(rows, output_path):
 
     frame["f1"] = pd.to_numeric(frame["f1"])
     frame["jaccard"] = pd.to_numeric(frame["jaccard"])
-    tools = sorted(frame["tool"].dropna().unique())
-    if not tools:
-        blank_plot(output_path, "No tools")
-        return
-
-    fig, axes = plt.subplots(1, 2, figsize=(max(8, len(tools) * 1.8), 4))
+    # Per run, not per tool: a sweep holds many runs of one tool.
+    by_sample = dict(tuple(frame.groupby("sample")))
+    fig, axes = plt.subplots(1, 2, figsize=(plot_width(len(samples), 1.8), 5))
     for ax, metric, title in [
         (axes[0], "f1", "F1 distribution"),
         (axes[1], "jaccard", "Jaccard distribution"),
     ]:
         data = [
-            frame.loc[frame["tool"] == tool, metric].dropna().tolist() for tool in tools
+            by_sample[sample][metric].tolist() if sample in by_sample else []
+            for sample in samples
         ]
-        ax.boxplot(data, labels=tools, showfliers=False)
+        ax.boxplot(data, showfliers=False)
+        ax.set_xticklabels(samples)
         ax.set_title(title)
         ax.set_ylabel(metric)
         ax.set_ylim(0, 1.05)
-        ax.tick_params(axis="x", rotation=30)
+        ax.tick_params(axis="x", rotation=90)
     fig.tight_layout()
     fig.savefig(output_path, dpi=150)
     plt.close(fig)
 
 
-def plot_db_coverage(rows, output_path):
+def plot_db_coverage(rows, output_path, samples):
     frame = pd.DataFrame(rows)
     if frame.empty:
         blank_plot(output_path, "No db-layer coverage rows")
@@ -167,21 +279,16 @@ def plot_db_coverage(rows, output_path):
 
     frame["matched"] = pd.to_numeric(frame["matched"])
     grouped = (
-        frame.groupby(["tool", "db"], as_index=False)["matched"]
-        .sum()
-        .pivot(index="tool", columns="db", values="matched")
+        frame.pivot(index="sample", columns="db", values="matched")
+        .reindex(samples)
         .fillna(0)
-        .sort_index()
     )
-    if grouped.empty:
-        blank_plot(output_path, "No matched db-layer coverage")
-        return
-
-    ax = grouped.plot(kind="bar", stacked=True, figsize=(max(7, len(grouped) * 1.6), 4))
-    ax.set_xlabel("tool")
+    ax = grouped.plot(
+        kind="bar", stacked=True, figsize=(plot_width(len(samples), 1.6), 5)
+    )
+    ax.set_xlabel("run")
     ax.set_ylabel("matched universe_id count")
     ax.set_title("DB-layer sequence coverage")
-    ax.tick_params(axis="x", rotation=30)
     ax.legend(title="db_layer", bbox_to_anchor=(1.02, 1), loc="upper left")
     ax.figure.tight_layout()
     ax.figure.savefig(output_path, dpi=150)
@@ -196,11 +303,21 @@ def main():
     db_coverage = rows_from_files(args.db_coverage_files)
     runtimes = rows_from_files(args.runtime_files)
 
-    comparison = comparison_frame(scorecards, split_summaries, runtimes)
+    decoys = decoy_contamination(rows_from_files(args.decoy_stats, delimiter=","))
+    families = [
+        (db_layer, family)
+        for db_layer, family, _path, _row in family_files_from_metadata(
+            args.original_base_dir, args.metadata
+        )
+    ]
+
+    comparison = comparison_frame(scorecards, split_summaries, runtimes, decoys)
+    samples = comparison["sample"].tolist()
+    write_paired(args.paired_csv, paired_rows(samples, family_metrics, families))
     write_comparison(args.output_csv, comparison)
     write_mqc_csv(args.mqc_csv, comparison)
-    plot_f1_jaccard(family_metrics, args.f1_jaccard_plot)
-    plot_db_coverage(db_coverage, args.db_coverage_plot)
+    plot_f1_jaccard(family_metrics, args.f1_jaccard_plot, samples)
+    plot_db_coverage(db_coverage, args.db_coverage_plot, samples)
 
 
 if __name__ == "__main__":

@@ -4,10 +4,7 @@
             {
                 "0": [
                     [
-                        {
-                            "id": "clean",
-                            "tool": "tool_clean"
-                        },
+                        "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
@@ -34,10 +31,7 @@
                 ],
                 "barplot": [
                     [
-                        {
-                            "id": "clean",
-                            "tool": "tool_clean"
-                        },
+                        "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
@@ -64,10 +58,10 @@
                 ]
             }
         ],
-        "timestamp": "2026-07-11T09:04:23.542487806",
+        "timestamp": "2026-12-24T18:30:10.73993698",
         "meta": {
             "nf-test": "0.9.5",
-            "nextflow": "26.04.4"
+            "nextflow": "26.10.7"
         }
     }
 }

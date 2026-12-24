@@ -3,10 +3,9 @@ process DOWNLOAD_PANTHER {
     label 'process_download'
 
     conda "${moduleDir}/environment.yml"
-    // TODO: pin a SHA-digested container that provides curl + tar + gzip (+ python for pfam).
-    // Left unset deliberately: no digest could be resolved or verified offline, and shipping an
-    // unverified image would fail at runtime under -profile docker/singularity. Use -profile conda,
-    // or supply the database paths directly, until this is pinned.
+    container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/b6/b6e4e94f370c4d114dab139af62d198ab9c4e17890c003a0ff1925debff3bdd0/data' :
+        'community.wave.seqera.io/library/coreutils_curl_findutils_gawk_pruned:9519e0e7fb12fe3a' }"
 
     output:
     // Named for the database, not the release: the version lives in the `tag` and in
@@ -27,7 +26,7 @@ process DOWNLOAD_PANTHER {
     tar -xzkf panther.tgz -C extract
     # The move below flattens the archive: a second file of the same name would replace the first.
     find extract -type f -name '*.fasta' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
-    find extract -type f -name '*.fasta' -exec mv {} panther/ \\;
+    find extract -type f -name '*.fasta' -exec mv -t panther/ {} +
     rm -rf extract panther.tgz
     find panther -type f -name '*.fasta' -print -quit | grep -q .
     """

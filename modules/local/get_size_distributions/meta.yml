@@ -15,14 +15,12 @@ tools:
       licence: ["MIT"]
       identifier: ""
 input:
-  - - meta:
-        type: map
-        description: |
-          Groovy Map containing sample information
-          e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-    - similarity_file:
+  - - metas:
+        type: list
+        description: "The meta map of every run, in the order of the edge lists."
+  - - similarity_files:
         type: file
-        description: "Jaccard edgelist from CALCULATE_JACCARD_SIMILARITY."
+        description: "Jaccard edge list of every run, from SCORE_RUN."
         pattern: "*.csv"
   - - metadata_file:
         type: file
@@ -46,35 +44,20 @@ input:
         pattern: "*.py"
 output:
   log:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information
-            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-      - "size_distributions.txt":
-          type: file
-          description: "Size distribution summary."
-          pattern: "size_distributions.txt"
+    - "runs/*/size_distributions.txt":
+        type: file
+        description: "Size distribution summary, one per run."
+        pattern: "runs/*/size_distributions.txt"
   matched:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information
-            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-      - "matched_metadata.tsv":
-          type: file
-          description: "Metadata for curated families a tool matched."
-          pattern: "matched_metadata.tsv"
+    - "runs/*/matched_metadata.tsv":
+        type: file
+        description: "Metadata of the curated families a run matched."
+        pattern: "runs/*/matched_metadata.tsv"
   unmatched:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information
-            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-      - "unmatched_metadata.tsv":
-          type: file
-          description: "Metadata for curated families a tool missed."
-          pattern: "unmatched_metadata.tsv"
+    - "runs/*/unmatched_metadata.tsv":
+        type: file
+        description: "Metadata of the curated families a run missed."
+        pattern: "runs/*/unmatched_metadata.tsv"
   versions_python:
     - - ${task.process}:
           type: string

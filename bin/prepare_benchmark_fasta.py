@@ -178,12 +178,19 @@ def parse_records(input_file: Path, fmt: str):
 
 
 def check_id_collision(seen, cleaned_id, seq, source_file):
-    """Records whose cleaned ids collide share one id only if their sequences are equal."""
-    first_seq, first_file = seen.setdefault(cleaned_id, (seq, source_file))
-    if first_seq != seq:
+    """Fail if the id names another sequence in another file.
+
+    One curated alignment may repeat a header (NF040854 holds two trims of a protein): each of its
+    sequences gets its own universe id.
+    """
+    sequences, files = seen.setdefault(cleaned_id, (set(), []))
+    sequences.add(seq)
+    if source_file not in files:
+        files.append(source_file)
+    if len(sequences) > 1 and len(files) > 1:
         raise ValueError(
             f"Cleaned id {cleaned_id!r} names two different sequences: "
-            f"in {first_file} and in {source_file}"
+            f"in {files[0]} and in {files[1]}"
         )
 
 
@@ -208,6 +215,10 @@ def convert_family(input_file: Path, fmt: str, seen_ids):
         records.append(SeqRecord(Seq(clean_seq), id=cleaned_id, description=""))
 
     return records
+
+
+def record_key(record: SeqRecord):
+    return record.id, str(record.seq)
 
 
 def registry_row(universe_id: str, record: SeqRecord, db_layer: str, family: str):
@@ -325,17 +336,18 @@ def main():
             )
 
         # Ids in sorted (db_layer, family, source_id) order, so the numbering does not depend on
-        # the metadata row order; a source id shared by two families keeps its first number.
+        # the metadata row order; a record shared by two families keeps its first number.
         id_map = {}
         first_seen = {}
-        for db, dbkey, source_id in sorted(
-            (db, dbkey, record.id)
+        for db, dbkey, *key in sorted(
+            (db, dbkey, *record_key(record))
             for db, dbkey, _out, records in families
             for record in records
         ):
-            if source_id not in id_map:
-                id_map[source_id] = universe_id(len(id_map) + 1)
-                first_seen[source_id] = (db, dbkey)
+            key = tuple(key)
+            if key not in id_map:
+                id_map[key] = universe_id(len(id_map) + 1)
+                first_seen[key] = (db, dbkey)
         if len(id_map) > MAX_UNIVERSE_IDS:
             raise ValueError(
                 f"{len(id_map)} family sequences exceed the {MAX_UNIVERSE_IDS} universe ids"
@@ -348,7 +360,7 @@ def main():
         seq_dups = 0
         for db, dbkey, output_file, records in families:
             renamed = [
-                SeqRecord(record.seq, id=id_map[record.id], description="")
+                SeqRecord(record.seq, id=id_map[record_key(record)], description="")
                 for record in records
             ]
             if renamed:
@@ -358,12 +370,13 @@ def main():
 
             for record in records:
                 total_count += 1
-                uid = id_map[record.id]
-                if (db, dbkey) != first_seen[record.id]:
+                key = record_key(record)
+                uid = id_map[key]
+                if (db, dbkey) != first_seen[key]:
                     shared_ids += 1
                     log.write(
                         f"Shared id {uid} ({record.id}) in {output_file.name} "
-                        f"(first in {first_seen[record.id][1]}.faa)\n"
+                        f"(first in {first_seen[key][1]}.faa)\n"
                     )
                     continue
                 seq = str(record.seq)

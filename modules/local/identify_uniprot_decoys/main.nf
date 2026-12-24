@@ -4,37 +4,37 @@ process IDENTIFY_UNIPROT_DECOYS {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/43/438649357e4dcaab676b1bff95e3aace1decb36a658d6257869a641155867e0c/data' :
-        'community.wave.seqera.io/library/pip_pyfastx:c1d255a74c4291f8' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/31/313e1c18a344323886cf97a151ab66d81c1a146fb129558cb9382b69a72d5532/data' :
+        'community.wave.seqera.io/library/python:b1b4b1f458c605bb' }"
 
     input:
-    tuple val(meta) , path(hits)
-    tuple val(meta2), path(sp_fasta)
+    tuple val(meta) , path(pool)
+    tuple val(meta2), path(diamond_hits)
+    tuple val(meta3), path(profile_hits)
     val num_decoys
-    val seed
 
     output:
     path "decoys.fasta", emit: decoys
+    path "decoy_selection.tsv", emit: log
 
     tuple val("${task.process}"), val('python'), eval("python --version 2>&1 | sed 's/Python //g'"), emit: versions_python, topic: versions
-    tuple val("${task.process}"), val('pyfastx'), eval("python -c \"import importlib.metadata; print(importlib.metadata.version('pyfastx'))\""), emit: versions_pyfastx, topic: versions
 
     when:
     task.ext.when == null || task.ext.when
 
     script:
-    def seed_arg = seed == null ? '' : "--seed ${seed}"
     """
     identify_uniprot_decoys.py \\
-        --hits_file ${hits} \\
-        --fasta_file ${sp_fasta} \\
-        --output_file decoys.fasta \\
+        --pool ${pool} \\
+        --diamond_hits ${diamond_hits} \\
+        --profile_hits ${profile_hits} \\
         --num_decoys ${num_decoys} \\
-        ${seed_arg}
+        --output_file decoys.fasta \\
+        --log_file decoy_selection.tsv
     """
 
     stub:
     """
-    touch decoys.fasta
+    touch decoys.fasta decoy_selection.tsv
     """
 }

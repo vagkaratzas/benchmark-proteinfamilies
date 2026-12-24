@@ -1,0 +1,80 @@
+{
+    "sampled_fasta - two databases - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        "pfam_PF00001.afa:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        "ALIGN_SAMPLED_FAMILIES",
+                        "famsa",
+                        "2.4.1-45c9b2b"
+                    ]
+                ],
+                "alignments": [
+                    [
+                        "pfam_PF00001.afa:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_famsa": [
+                    [
+                        "ALIGN_SAMPLED_FAMILIES",
+                        "famsa",
+                        "2.4.1-45c9b2b"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:39:03.102506149",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "sampled_fasta - two databases": {
+        "content": [
+            {
+                "0": [
+                    [
+                        "panther_PTHR00001.afa:md5,8ab502cee89aa7d3097d07faad543b0f",
+                        "pfam_PF00001.afa:md5,ab0fb42fe23fa88e8084dc613c8bf10b",
+                        "pfam_PF00004.afa:md5,3ab0b8a1336bcbc54e2bea7ca00fc542",
+                        "pfam_PF00005.afa:md5,573a3753d7589a1e281f1f97850b1410",
+                        "pfam_PF99998.afa:md5,00bea68ffddbcbd85ef55d9de8411905"
+                    ]
+                ],
+                "1": [
+                    [
+                        "ALIGN_SAMPLED_FAMILIES",
+                        "famsa",
+                        "2.4.1-45c9b2b"
+                    ]
+                ],
+                "alignments": [
+                    [
+                        "panther_PTHR00001.afa:md5,8ab502cee89aa7d3097d07faad543b0f",
+                        "pfam_PF00001.afa:md5,ab0fb42fe23fa88e8084dc613c8bf10b",
+                        "pfam_PF00004.afa:md5,3ab0b8a1336bcbc54e2bea7ca00fc542",
+                        "pfam_PF00005.afa:md5,573a3753d7589a1e281f1f97850b1410",
+                        "pfam_PF99998.afa:md5,00bea68ffddbcbd85ef55d9de8411905"
+                    ]
+                ],
+                "versions_famsa": [
+                    [
+                        "ALIGN_SAMPLED_FAMILIES",
+                        "famsa",
+                        "2.4.1-45c9b2b"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:38:30.305239578",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

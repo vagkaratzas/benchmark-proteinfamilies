@@ -1,0 +1,213 @@
+{
+    "universe_fixture - tool msa dir - scores": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "clean",
+                        "tool": "tool_clean"
+                    },
+                    [
+                        "family_coverage.csv:md5,62f4d56bad54fad0a7fe9c112f559810",
+                        "sequence_coverage.txt:md5,1bcc801b15dba9ce95a55b9058e7e18e",
+                        "family_metrics.tsv:md5,bf079c8954698848629ce8a415f22644",
+                        "family_metrics_mqc.csv:md5,9dc2236037f98ef0965ab6cc53c5c01f",
+                        "ambiguous.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "decoy_stats.csv:md5,048794957a2793d1d4b02aa06d31ca9b",
+                        "jaccard_qc.tsv:md5,c654d5e049bb7d723bd25d1732518da9",
+                        "jaccard_similarities.csv:md5,1077a56c83711555ce919085ab41ad9e",
+                        "unmapped.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "runtime.tsv:md5,214ac7502ced9ea9c74202cafcb8d155",
+                        "scorecard.tsv:md5,cd7bdc468aa1cf1ff7f99d6f4a689ed2",
+                        "scorecard_mqc.csv:md5,ced407af6913b15d56eaedc64691cca6",
+                        "sequence_decoy_counts.txt:md5,5b8ad4ff3d1580789ac788acc43de4b9",
+                        "sequence_original_counts.txt:md5,5c1db42ce40da083882dfeae62fa74e9",
+                        "sequence_summary.txt:md5,485387eae876ce7035eaa3ca9da30376",
+                        "sequence_unknown_sequences.txt:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "original_overlap_baseline.tsv:md5,b3369fad4e847d966e9c9c14664353bb",
+                        "split_merge_summary.tsv:md5,d3f1c18b10e8b496c31a50d590bd7295",
+                        "split_merge_summary_mqc.csv:md5,1d4b66aa7429331d0bf7ce13c6e06c27"
+                    ]
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "python",
+                    "3.12.7"
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "biopython",
+                    "1.84"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T18:30:22.983589039",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "universe_fixture - wrapped tool msa archive - the same scores": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "clean",
+                        "tool": "tool_clean"
+                    },
+                    [
+                        "family_coverage.csv:md5,62f4d56bad54fad0a7fe9c112f559810",
+                        "sequence_coverage.txt:md5,1bcc801b15dba9ce95a55b9058e7e18e",
+                        "family_metrics.tsv:md5,bf079c8954698848629ce8a415f22644",
+                        "family_metrics_mqc.csv:md5,9dc2236037f98ef0965ab6cc53c5c01f",
+                        "ambiguous.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "decoy_stats.csv:md5,048794957a2793d1d4b02aa06d31ca9b",
+                        "jaccard_qc.tsv:md5,c654d5e049bb7d723bd25d1732518da9",
+                        "jaccard_similarities.csv:md5,1077a56c83711555ce919085ab41ad9e",
+                        "unmapped.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "runtime.tsv:md5,214ac7502ced9ea9c74202cafcb8d155",
+                        "scorecard.tsv:md5,cd7bdc468aa1cf1ff7f99d6f4a689ed2",
+                        "scorecard_mqc.csv:md5,ced407af6913b15d56eaedc64691cca6",
+                        "sequence_decoy_counts.txt:md5,5b8ad4ff3d1580789ac788acc43de4b9",
+                        "sequence_original_counts.txt:md5,5c1db42ce40da083882dfeae62fa74e9",
+                        "sequence_summary.txt:md5,485387eae876ce7035eaa3ca9da30376",
+                        "sequence_unknown_sequences.txt:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "original_overlap_baseline.tsv:md5,b3369fad4e847d966e9c9c14664353bb",
+                        "split_merge_summary.tsv:md5,d3f1c18b10e8b496c31a50d590bd7295",
+                        "split_merge_summary_mqc.csv:md5,1d4b66aa7429331d0bf7ce13c6e06c27"
+                    ]
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "python",
+                    "3.12.7"
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "biopython",
+                    "1.84"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T18:30:39.310272695",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "universe_fixture - with clustering, input fasta and trace - scores and investigation": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "mangled",
+                        "tool": "tool_mangled_ambiguous"
+                    },
+                    [
+                        "family_coverage.csv:md5,25d63e3bd000fe3bdfc89ee4c89b961b",
+                        "sequence_coverage.txt:md5,ff780f94681ee51a3f7407d67e61630e",
+                        "family_metrics.tsv:md5,f55022e9b83ee4d421a37fe12881d888",
+                        "family_metrics_mqc.csv:md5,e9ad954a71be10653b31249dbc5bcf91",
+                        "all_clusters.txt:md5,deaa311ff24cc5c65b8a81f78004d02e",
+                        "all_matches.txt:md5,bd3e3796ea9655e887322d08902a020f",
+                        "metadata.tsv:md5,55b844842e317d33f65bfcb8e3a59e4e",
+                        "ambiguous.tsv:md5,02a9338de05cf407127eb9dc7536059a",
+                        "decoy_stats.csv:md5,160d1c75416f4d94e43cb5f15f673d10",
+                        "jaccard_qc.tsv:md5,62aaa20a2afacdad088406e4b7740c9f",
+                        "jaccard_similarities.csv:md5,87c6583fdcbc0ffb1f6a01104dc63011",
+                        "unmapped.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "runtime.tsv:md5,52cbd33f13473c005cd1c0881c642cb1",
+                        "scorecard.tsv:md5,568be9e5394a3783cd8d483250c52bf4",
+                        "scorecard_mqc.csv:md5,cc57afec17146804e06a2f2d0b85a20a",
+                        "sequence_decoy_counts.txt:md5,55762244e917439dd031023d78ebe34a",
+                        "sequence_original_counts.txt:md5,a7769a15e6be62eb564b2c17849a0a43",
+                        "sequence_summary.txt:md5,be92a053ce3569aec134b1baa6f1ca11",
+                        "sequence_unknown_sequences.txt:md5,80112e98d0795721009ad5b4f48bec7b",
+                        "original_overlap_baseline.tsv:md5,9b9f1cf355361a38dbdeb86bb61279c5",
+                        "split_merge_summary.tsv:md5,f452ea317ec5671f50426725d86257ed",
+                        "split_merge_summary_mqc.csv:md5,b34e1c0b33b0765d8ce9f1f7d2ff54c8"
+                    ]
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "python",
+                    "3.12.7"
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "biopython",
+                    "1.84"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T18:30:51.786096756",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "universe_fixture - tool msa dir - scores - stub": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "clean",
+                        "tool": "tool_clean"
+                    },
+                    [
+                        "family_coverage.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "sequence_coverage.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "family_metrics.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "family_metrics_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "ambiguous.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "decoy_stats.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "jaccard_qc.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "jaccard_similarities.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "unmapped.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "runtime.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "scorecard.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "scorecard_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "sequence_decoy_counts.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "sequence_original_counts.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "sequence_summary.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "sequence_unknown_sequences.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "original_overlap_baseline.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "split_merge_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "split_merge_summary_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "python",
+                    "3.12.7"
+                ]
+            ],
+            [
+                [
+                    "SCORE_RUN",
+                    "biopython",
+                    "1.84"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T18:31:25.355123764",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

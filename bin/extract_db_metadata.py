@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
-"""Count family membership in one curated database, emitting `id<TAB>num_proteins`.
+"""Count the different sequences of each family in one database, emitting `id<TAB>num_proteins`.
 
 One script serves all four databases; `--db_type` selects the rules. The counts drive the
 `min_membership` filter, so a miscount silently changes which families are eligible for sampling.
+Extraction keeps one record per ungapped sequence, so repeats do not count here either.
 """
 
 import argparse
 import os
 from pathlib import Path
-
-from Bio import AlignIO
 
 
 # Each database names its family after the file, but not by the same rule.
@@ -39,39 +38,45 @@ DB_RULES = {
 }
 
 
-def sniff_alignment_format(path):
-    with Path(path).open() as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith("# STOCKHOLM"):
-                return "stockholm"
-            if line.startswith(">"):
-                return "fasta"
-            break
-    raise ValueError(f"Unrecognized format in file: {path}")
+def stockholm_sequences(text):
+    parts = {}
+    ended = False
+    if text.count("# STOCKHOLM 1.0\n") > 1:
+        raise ValueError("More than one alignment")
+    for line in text.split("\n"):
+        if not line or line[0] == "#":
+            continue
+        line = line.strip()
+        if line == "//":
+            ended = True
+        elif line:
+            name, _, sequence = line.partition(" ")
+            if ended or not sequence:
+                raise ValueError(f"Not a sequence line: {line}")
+            # An interleaved alignment repeats the names in every block.
+            parts.setdefault(name, []).append(sequence.strip())
+    # Extraction refuses such a file, so its family must not be sampled.
+    sequences = ["".join(blocks) for blocks in parts.values()]
+    if len(set(map(len, sequences))) != 1:
+        raise ValueError("No sequences, different lengths or a repeated identifier")
+    return sequences
 
 
-def count_fasta_records(path):
-    count = 0
-    with Path(path).open() as handle:
-        for line in handle:
-            if line.startswith(">"):
-                count += 1
-    return count
-
-
-def count_stockholm_records(path):
-    alignment = AlignIO.read(path, "stockholm")
-    return len(alignment)
+def ungap(sequence):
+    """As prepare_benchmark_fasta.py, which drops repeats by this value."""
+    return "".join(sequence.replace("-", "").replace(".", "").upper().split())
 
 
 def count_sequences(path):
-    alignment_format = sniff_alignment_format(path)
-    if alignment_format == "stockholm":
-        return count_stockholm_records(path)
-    return count_fasta_records(path)
+    text = Path(path).read_text().lstrip()
+    if text.startswith("# STOCKHOLM"):
+        sequences = stockholm_sequences(text)
+    elif text.startswith(">"):
+        records = text.split("\n>")
+        sequences = ["".join(record.split("\n")[1:]) for record in records]
+    else:
+        raise ValueError(f"Unrecognized format in file: {path}")
+    return len({ungap(sequence) for sequence in sequences})
 
 
 def family_files(input_folder, db_type):
@@ -102,7 +107,7 @@ def write_metadata(input_folder, output_file, db_type):
         for family_id, file_path in files.items():
             try:
                 out.write(f"{family_id}\t{count_sequences(file_path)}\n")
-            except Exception as exc:
+            except ValueError as exc:
                 print(f"Skipping {file_path.name}: {exc}")
 
 

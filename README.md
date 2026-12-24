@@ -4,6 +4,14 @@ Sample manually curated InterPro families (`pre` workflow) and measure how well 
 generation tool reconstructs them (`post` workflow). It answers: _which tool / parameter combinations
 match the quality of manual curation?_
 
+**[Interactive guide](https://vagkaratzas.github.io/benchmark-proteinfamilies/)**: why the universes are
+random, what POST measures, how to tune one tool in a loop and how to compare several.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap_dark.svg">
+  <img alt="Metro map: PRE builds the benchmark universe, you run your own family tool on it, POST scores and compares the runs" src="docs/images/metromap_light.svg" width="900">
+</picture>
+
 Three steps:
 
 1. **PRE** (runs once) — samples curated InterPro families from NCBIFAM, PANTHER, HAMAP and PFAM,
@@ -31,6 +39,17 @@ During the `pre` `workflow_mode`, the InterPro hierarchy tree is parsed and samp
 for NCBIFAM, PANTHER, HAMAP and PFAM protein families.
 Their member amino acid sequences are compiled in a fasta file,
 along with unrelated sequences from UniProt-SwissProt.
+
+These decoys are proteins that no tool should put in a family. PRE draws a random pool of SwissProt
+proteins (`--decoy_pool_factor`, 3 per decoy asked for, one per SwissProt protein name) and keeps
+only those that are related
+
+- to no sampled family: no DIAMOND hit (`--sensitive --masking 0`, e-value up to 1) and no `hmmsearch` hit of a
+  profile built from each family (e-value up to 1);
+- to no other decoy, by the same DIAMOND search, so decoys have next to nothing to form families with.
+
+`pre/decoys/decoy_selection.tsv` counts what each step left out. PRE stops if the pool holds fewer
+unrelated proteins than `--num_decoys`; raise `--decoy_pool_factor` then.
 
 A configuration file can provide the following paths:
 
@@ -89,6 +108,7 @@ pre/id_registry.tsv
 pre/universe.sha256
 pre/families/sampled/sampled_fasta/                <- the curated originals
 pre/families/sampled/updated_sampled_metadata.csv
+pre/decoys/decoy_selection.tsv                     <- how many candidates each decoy filter dropped
 pre/databases/                                     <- whatever was downloaded, for reuse
 ```
 
@@ -211,6 +231,7 @@ post/<sample>/scorecard/               scorecard.tsv
 post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt
 post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
+                                       paired_comparison.csv     (every two runs, family by family)
 pipeline_info/                         software_versions.yml
 ```
 
@@ -221,6 +242,20 @@ pipeline_info/                         software_versions.yml
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
   `EXPLORATORY` composite (rank 1 = highest, sorted descending), with every raw component published
   beside it so the ranking is auditable.
+
+- `post/comparison/paired_comparison.csv`: every two runs over the same curated families. Each family
+  counts with its best F1 in a run, any overlap, and with 0 if the run missed it. `mean_difference` is
+  `run_a` minus `run_b` (`run_a` ranks higher), with a 95 % bootstrap interval (`ci95_low`, `ci95_high`;
+  5000 draws, fixed seed) and the families that `run_a` does better, worse or within 0.01; one row for
+  `all` and one per `db_layer`. The interval covers the choice of families, not a rerun of the tool or
+  another universe. Not part of the composite.
+- Decoy contamination: `curated_count` and `contaminating_decoy_count` in `decoy_stats.csv` count the
+  decoys in a family that also holds curated sequences. `benchmark_comparison.csv` sums them as
+  `contaminating_decoy_rows`, `n_contaminated_families` and `n_decoy_only_families`. They count MSA
+  rows: two regions of one decoy count twice. Families of decoys only do not harm a
+  curated family, so they are listed apart; PRE leaves few decoys that can form one. Not part of the composite.
+
+A `sample` may not be named `comparison` or `multiqc`: those are folders of the report.
 
 `match_threshold` (default 0.5, a reported family match) and `association_threshold` (default 0.1, an
 edge considered for split/merge topology) are two different notions of "match" in one report — never
@@ -260,8 +295,7 @@ NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB
 
 > **These remote URLs have not been fetched in a run.** The download modules are exercised end to end
 > against local fixture archives; on 2026-12-18 a header request to each link, with redirects limited
-> to https, answered 200, except HAMAP (404, no replacement). The download modules also
-> ship without a SHA-pinned container: use `-profile conda`, or supply the database paths yourself.
+> to https, answered 200, except HAMAP (404, no replacement).
 
 ## Example file formats
 

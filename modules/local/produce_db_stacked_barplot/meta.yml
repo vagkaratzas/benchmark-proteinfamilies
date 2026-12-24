@@ -15,26 +15,19 @@ tools:
       licence: ["MIT"]
       identifier: ""
 input:
-  - - meta:
-        type: map
-        description: |
-          Groovy Map containing sample information
-          e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-    - jaccard_edgelist:
+  - - metas:
+        type: list
+        description: "The meta map of every run, in the order of the edge lists."
+  - - edgelists:
         type: file
-        description: "Jaccard edgelist from CALCULATE_JACCARD_SIMILARITY."
+        description: "Jaccard edge list of every run, from SCORE_RUN."
         pattern: "*.csv"
 output:
   barplot:
-    - - meta:
-          type: map
-          description: |
-            Groovy Map containing sample information
-            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
-      - "stacked_barplot.png":
-          type: file
-          description: "Stacked barplot PNG."
-          pattern: "stacked_barplot.png"
+    - "runs/*/stacked_barplot.png":
+        type: file
+        description: "Stacked barplot, one per run."
+        pattern: "runs/*/stacked_barplot.png"
   versions_python:
     - - ${task.process}:
           type: string

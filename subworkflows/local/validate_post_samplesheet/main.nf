@@ -68,6 +68,10 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 if (!tool) {
                     error "POST samplesheet row ${sample} is missing required tool"
                 }
+                // The report's own folders beside the per-run ones; some file systems ignore case.
+                if (sample.toLowerCase() in ['comparison', 'multiqc']) {
+                    error "POST samplesheet sample '${sample}' is the name of a report folder; choose another"
+                }
                 // msa_dir is the sole membership source -- there is nothing to fall back on, so a
                 // row without one cannot be scored at all.
                 if (!msa_dir) {
@@ -105,10 +109,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 }
 
                 tuple(
-                    // `has_clustering` rides in the meta map so conf/modules.config can gate
-                    // INVESTIGATE_MATCHED_ORIGINALS on it with `ext.when`, keeping the branch out
-                    // of the workflow body.
-                    [id: sample, tool: tool, has_clustering: clustering_tsv ? true : false],
+                    [id: sample, tool: tool],
                     msas,
                     clustering,
                     consumed,

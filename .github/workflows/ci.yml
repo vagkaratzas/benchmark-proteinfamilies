@@ -27,6 +27,7 @@ jobs:
           pip install biopython==1.84 pandas pyfastx==2.2.0 matplotlib
           python bin/benchmark_ids.py
           python -m unittest discover -s tests -p 'test_*.py'
+          node docs/metrics.check.js
       # nf-tests run locally only: they take too long for this repo's CI
       - name: Nextflow lint
         run: nextflow lint .

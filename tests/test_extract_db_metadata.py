@@ -7,6 +7,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
+
+from Bio import AlignIO
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -92,6 +95,56 @@ class ExtractDbMetadataTest(unittest.TestCase):
             )
             self.assertEqual(counting, expected)
             self.assertEqual(extraction, expected)
+
+    def test_stockholm_records_are_counted_as_extraction_reads_them(self):
+        count = load("extract_db_metadata").count_sequences
+        head, end = "# STOCKHOLM 1.0\n#=GS a/1-3 AC P1.1\n", "//\n"
+        files = {
+            "blocks": (head + "a/1-3 MK.\nb/1-3 MKV\n\na/1-3 AA\nb/1-3 A-\n" + end, 2),
+            "no end line": (head + "a/1-3 MKV\n", 1),
+            "windows": ((head + "a/1-3 MKV\nb MKA\n" + end).replace("\n", "\r\n"), 2),
+            "repeated name": (head + "a/1-3 MKV\na/1-3 MKV\nb/1-3 MKV\n" + end, None),
+            "different lengths": (head + "a/1-3 MKV\nb/1-3 MK\n" + end, None),
+            "no sequence": (head + "a/1-3\n" + end, None),
+            "empty": (head + end, None),
+            "two alignments": (head + "a MKV\n" + end + head + "b MKV\n" + end, None),
+        }
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = Path(tmpdir) / "PF00001.sto"
+            for name, (text, expected) in files.items():
+                with self.subTest(name):
+                    path.write_bytes(text.encode())
+                    if expected is None:
+                        with self.assertRaises(ValueError):
+                            count(path)
+                        with self.assertRaises(ValueError):
+                            AlignIO.read(path, "stockholm")
+                    else:
+                        self.assertEqual(count(path), expected)
+                        self.assertEqual(len(AlignIO.read(path, "stockholm")), expected)
+
+    def test_the_count_is_the_number_of_sequences_that_extraction_keeps(self):
+        files = {
+            "fasta": ">a\nMK-V\n>b\nmk.\nv\n>c\nMKA\n",
+            "stockholm": "# STOCKHOLM 1.0\na MK-V\nb mk.v\nc MKA-\n//\n",
+        }
+        count = load("extract_db_metadata").count_sequences
+        extract = load("prepare_benchmark_fasta").convert_family
+        with tempfile.TemporaryDirectory() as tmpdir:
+            for fmt, text in files.items():
+                with self.subTest(fmt):
+                    path = Path(tmpdir) / fmt
+                    path.write_text(text)
+                    self.assertEqual(count(path), 2)
+                    self.assertEqual(len(extract(path, fmt, {})), 2)
+
+    def test_a_file_that_cannot_be_read_stops_the_run(self):
+        module = load("extract_db_metadata")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            (Path(tmpdir) / "PF00001.sto").write_text("# STOCKHOLM 1.0\na MKV\n//\n")
+            with mock.patch.object(module, "count_sequences", side_effect=OSError):
+                with self.assertRaises(OSError):
+                    module.write_metadata(tmpdir, Path(tmpdir) / "out.tsv", "pfam")
 
 
 if __name__ == "__main__":

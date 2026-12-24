@@ -38,7 +38,7 @@ class DownloadScripts(unittest.TestCase):
             # The steps between unpacking and clean-up, as Nextflow writes them into .command.sh.
             steps = re.search(r"-C extract\n(.*?)\n\s*rm -rf extract", script, re.S)
             steps = steps.group(1).replace("\\\\", "\\").replace("\\$", "$")
-            target = re.search(r"-exec mv \{\} (\w+)/", steps).group(1)
+            target = re.search(r"-exec mv -t (\w+)/", steps).group(1)
             for folders, code in ((("a", "b"), 1), (("a",), 0)):
                 with self.subTest(db=db, folders=folders):
                     with tempfile.TemporaryDirectory() as tmp:

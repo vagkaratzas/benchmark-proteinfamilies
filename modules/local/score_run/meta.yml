@@ -1,0 +1,233 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/nf-core/modules/master/modules/meta-schema.json
+name: "score_run"
+description: "Resolve one tool run's MSAs against the PRE registry, reject the run on bad input or failed ID gates, and compute every per-run score."
+keywords:
+  - msa
+  - validation
+  - benchmark
+tools:
+  - "score_run":
+      description: "Resolve one tool run's MSAs against the PRE registry, reject the run on bad input or failed ID gates, and compute every per-run score."
+      homepage: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/score_run/"
+      documentation: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/score_run/"
+      tool_dev_url: "https://github.com/vagkaratzas/benchmark-proteinfamilies/tree/dev/modules/local/score_run/"
+      licence: ["MIT"]
+      identifier: ""
+input:
+  - - meta:
+        type: map
+        description: |
+          Groovy Map containing sample information
+          e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+    - msa_dir:
+        type: directory
+        description: "Full-family MSA directory of the benchmarked tool, or `[]` when `msa_archive` is given."
+    - msa_archive:
+        type: file
+        description: "The same MSAs as a tar.gz, flat or under one top directory, or `[]` when `msa_dir` is given."
+        pattern: "*.{tar.gz,tgz}"
+    - clustering_tsv:
+        type: file
+        description: "Optional rep-to-member clustering TSV of the tool, or `[]`; with one, `investigation/` is written too."
+        pattern: "*.tsv"
+    - input_fasta:
+        type: file
+        description: "Optional FASTA the benchmarked tool consumed, or `[]`."
+        pattern: "*.{faa,fasta}"
+    - trace:
+        type: file
+        description: "Optional Nextflow trace of the tool run, or `[]`."
+        pattern: "*.txt"
+    - msa_dir_state:
+        type: string
+        description: "Digest of the names, sizes and times of the files in `msa_dir`, or an empty string. Only there so that `-resume` sees an edit inside the directory."
+  - - sampled_fasta:
+        type: directory
+        description: "PRE `sampled_fasta/`: the curated families, one folder per database."
+  - - metadata:
+        type: file
+        description: "PRE `updated_sampled_metadata.csv`."
+        pattern: "*.csv"
+  - - id_registry:
+        type: file
+        description: "PRE `id_registry.tsv`: the authoritative universe_id -> parent_id / source_type / db_layer map."
+        pattern: "*.tsv"
+  - - pre_universe_fasta:
+        type: file
+        description: "PRE `combined_decoy.faa`: the exact FASTA the benchmarked tool was fed."
+        pattern: "*.{faa,fasta}"
+  - - pre_universe_sha256:
+        type: file
+        description: "PRE `universe.sha256`: checksum pinning results to the universe they were scored against."
+        pattern: "*.sha256"
+  - - scoring_scripts:
+        type: file
+        description: "The `bin/` scripts that `score_run.py` imports, staged so that an edit to one changes the task hash."
+        pattern: "*.py"
+  - - match_threshold:
+        type: number
+        description: "Jaccard similarity from which a generated family matches a curated one."
+  - - association_threshold:
+        type: number
+        description: "Precision or recall from which an edge counts for split/merge topology."
+  - - max_unmapped_fraction:
+        type: number
+        description: "Hard-fail the run above this unmapped fraction."
+  - - max_ambiguous_fraction:
+        type: number
+        description: "Hard-fail the run above this ambiguous fraction."
+  - - min_intersection_size:
+        type: integer
+        description: "Shared members an association needs at least."
+  - - min_universe_coverage:
+        type: number
+        description: "Opt-in hard gate on universe coverage; empty string disables it."
+  - - scorecard_weights:
+        type: string
+        description: "Component weights of the composite; empty string for equal weights."
+output:
+  edgelist:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "reproducibility_stats/jaccard_similarities.csv":
+          type: file
+          description: "Jaccard similarity of every matched pair of generated and curated family."
+          pattern: "reproducibility_stats/jaccard_similarities.csv"
+  decoys:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "reproducibility_stats/decoy_stats.csv":
+          type: file
+          description: "Decoys per generated family, and those in a family that also holds curated sequences."
+          pattern: "reproducibility_stats/decoy_stats.csv"
+  metrics:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "family_metrics/family_metrics.tsv":
+          type: file
+          description: "Precision, recall and F1 per overlapping pair of generated and curated family."
+          pattern: "family_metrics/family_metrics.tsv"
+  summary:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "split_merge/split_merge_summary.tsv":
+          type: file
+          description: "Split/merge topology counts."
+          pattern: "split_merge/split_merge_summary.tsv"
+  scorecard:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "scorecard/scorecard.tsv":
+          type: file
+          description: "Exploratory scorecard."
+          pattern: "scorecard/scorecard.tsv"
+  coverage:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "db_coverage/sequence_coverage.txt":
+          type: file
+          description: "Recovered curated sequences per database."
+          pattern: "db_coverage/sequence_coverage.txt"
+  runtime:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "runtime/runtime.tsv":
+          type: file
+          description: "CPU hours, wall time and task counts from the trace; empty cells without one."
+          pattern: "runtime/runtime.tsv"
+  mqc:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "{split_merge,scorecard}/*_mqc.csv":
+          type: file
+          description: "MultiQC tables."
+          pattern: "{split_merge,scorecard}/*_mqc.csv"
+  tables:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "{db_coverage,family_metrics,investigation,reproducibility_stats,runtime,scorecard,sequence_coverage,split_merge}/*":
+          type: file
+          description: "Every published table of the run, in its folder."
+          pattern: "{db_coverage,family_metrics,investigation,reproducibility_stats,runtime,scorecard,sequence_coverage,split_merge}/*"
+  stderr:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - ".command.err":
+          type: file
+          description: "Standard error of the task, for the warnings in it."
+          pattern: ".command.err"
+  versions_python:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - python:
+          type: string
+          description: The tool name
+      - python --version 2>&1 | sed 's/Python //g':
+          type: eval
+          description: The expression to obtain the version of the tool
+  versions_biopython:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - biopython:
+          type: string
+          description: The tool name
+      - python -c 'import Bio; print(Bio.__version__)':
+          type: eval
+          description: The expression to obtain the version of the tool
+topics:
+  versions:
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - python:
+          type: string
+          description: The tool name
+      - python --version 2>&1 | sed 's/Python //g':
+          type: eval
+          description: The expression to obtain the version of the tool
+    - - ${task.process}:
+          type: string
+          description: The process the versions were collected from
+      - biopython:
+          type: string
+          description: The tool name
+      - python -c 'import Bio; print(Bio.__version__)':
+          type: eval
+          description: The expression to obtain the version of the tool
+authors:
+  - "@vagkaratzas"
+maintainers:
+  - "@vagkaratzas"
