@@ -237,8 +237,9 @@ and no downstream number means anything.
 - A tool that fully renames sequences (hash IDs, integer reindexing) cannot be resolved against the
   registry. `unmapped_fraction` goes to 1.0 and the run fails loudly, by design; such a tool needs a
   per-tool mapping file.
-- The full benchmark has not been run yet. The whole chain ran once on a small real universe (15 families,
-  500 decoys), which shows that it works but does not rank the arms.
+- The three arms have run on one full universe only, which is not enough to rank them.
+- POST reopens the PRE files and `input_fasta` after it has checked them. Never rerun PRE into a folder
+  that a POST run is reading.
 
 ### Protein families database links and versions
 
