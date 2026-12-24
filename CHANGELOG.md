@@ -177,7 +177,9 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - DIAMOND `makedb` was pinned to 2.1.8 while `blastp` was on 2.1.11.
 - Two records whose cleaned ids collide (`A.B/1-40` and `A_B/1-40`), among families, among decoys,
   or a decoy against a family, kept the first sequence and dropped the other silently; now they
-  share one id only if their sequences are equal, and PRE fails otherwise, naming both.
+  share one id only if their sequences are equal, and PRE fails if two files disagree, naming both. A
+  header repeated inside one alignment (NCBIFAM NF040854 holds two trims of three proteins) gives each
+  sequence its own universe id; it used to stop about one default run in ten.
 - An InterPro name starting with a double quote could swallow the candidate rows after it.
 - A database file that could not be read was skipped as malformed, which silently shrank the pool of
   families; PRE now stops.

@@ -69,6 +69,17 @@ class CombineDecoyFastaTest(unittest.TestCase):
         )
         self.assertEqual(rows, [("bm0000001", "A_B"), ("bm0000002", "sp_P1_X")])
 
+    def test_a_decoy_equal_to_either_family_record_of_one_id_is_dropped(self):
+        rows = self.combine(
+            [("bm0000001", "MAAA"), ("bm0000002", "MCCC")],
+            [
+                family_row("bm0000001", "A_B", "MAAA"),
+                family_row("bm0000002", "A_B", "MCCC"),
+            ],
+            [("A.B", "MAAA"), ("sp|P1|X", "MEEE")],
+        )
+        self.assertEqual(rows[2:], [("bm0000003", "sp_P1_X")])
+
     def test_a_decoy_with_a_family_sequence_under_another_id_is_dropped(self):
         row = {**family_row("bm0000001", "P22222/1-4", "MAAA"), "parent_id": "P22222"}
         rows = self.combine(
