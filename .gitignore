@@ -1,3 +1,17 @@
+.nextflow*
+work/
+data/
+results/
+.DS_Store
+testing/
+testing*
+*.pyc
+null/
+.lineage/
+.nf-test.log
+nf-test
+.nf-test*
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[cod]
@@ -12,6 +26,8 @@ build/
 develop-eggs/
 dist/
 downloads/
+# The archives -profile test_pre_download fetches.
+!assets/fixtures/downloads/
 eggs/
 .eggs/
 lib/
@@ -172,3 +188,4 @@ cython_debug/
 
 # PyPI configuration file
 .pypirc
+true/

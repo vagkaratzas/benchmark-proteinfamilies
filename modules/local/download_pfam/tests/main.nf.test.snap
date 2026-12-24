@@ -1,0 +1,16 @@
+{
+    "no input - remote database - pfam seed alignments - stub": {
+        "content": [
+            [
+                [
+                    "PF00001.sto:md5,9e09992bb1f0fb0e56f8226cf9fc9d8b"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T17:31:59.498684874",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

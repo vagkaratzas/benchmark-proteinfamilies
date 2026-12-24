@@ -1,0 +1,158 @@
+nextflow_pipeline {
+
+    name "Test PRE seed validation"
+    script "main.nf"
+
+    // The checks run before any task, so -stub is enough. The schema stops non-digit strings and
+    // PIPELINE_INITIALISATION the digit strings out of range.
+
+    test("seed - largest unsigned 32-bit value, as a CLI string - accepted") {
+
+        options "-stub"
+
+        when {
+            params {
+                workflow_mode = "pre"
+                outdir = "/tmp/nf-test-seed-max"
+                interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                min_membership = 1
+                num_per_db = 1
+                num_decoys = 2
+                seed = '4294967295'
+            }
+        }
+
+        then {
+            assert workflow.success
+        }
+
+    }
+
+    test("seed - zero - accepted") {
+
+        options "-stub"
+
+        when {
+            params {
+                workflow_mode = "pre"
+                outdir = "/tmp/nf-test-seed-zero"
+                interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                min_membership = 1
+                num_per_db = 1
+                num_decoys = 2
+                seed = 0
+            }
+        }
+
+        then {
+            assert workflow.success
+        }
+
+    }
+
+    test("seed - one past the 32-bit range - rejected") {
+
+        options "-stub"
+
+        when {
+            params {
+                workflow_mode = "pre"
+                outdir = "/tmp/nf-test-seed-over"
+                interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                min_membership = 1
+                num_per_db = 1
+                num_decoys = 2
+                seed = '4294967296'
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join("\n").contains("Invalid --seed") }
+            )
+        }
+
+    }
+
+    test("seed - not a number - rejected") {
+
+        options "-stub"
+
+        when {
+            params {
+                workflow_mode = "pre"
+                outdir = "/tmp/nf-test-seed-abc"
+                interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                min_membership = 1
+                num_per_db = 1
+                num_decoys = 2
+                seed = 'abc'
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join("\n").contains("--seed (") }
+            )
+        }
+
+    }
+
+    test("seed - negative - rejected") {
+
+        options "-stub"
+
+        when {
+            params {
+                workflow_mode = "pre"
+                outdir = "/tmp/nf-test-seed-neg"
+                interpro_hierarchy_db = "${projectDir}/assets/fixtures/pre/ParentChildTreeFile.txt"
+                interpro_mapping_db = "${projectDir}/assets/fixtures/pre/interpro.xml.gz"
+                hamap_db = "${projectDir}/assets/fixtures/db_metadata/hamap"
+                ncbifam_db = "${projectDir}/assets/fixtures/db_metadata/ncbifam"
+                panther_db = "${projectDir}/assets/fixtures/db_metadata/panther"
+                pfam_db = "${projectDir}/assets/fixtures/db_metadata/pfam"
+                swissprot_db = "${projectDir}/assets/fixtures/pre/swissprot.fasta"
+                min_membership = 1
+                num_per_db = 1
+                num_decoys = 2
+                seed = '-1'
+            }
+        }
+
+        then {
+            assertAll(
+                { assert workflow.failed },
+                { assert (workflow.stdout + workflow.stderr).join("\n").contains("--seed (") }
+            )
+        }
+
+    }
+
+}

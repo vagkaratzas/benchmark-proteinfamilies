@@ -1,0 +1,353 @@
+{
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://github.com/vagkaratzas/benchmark-proteinfamilies/nextflow_schema.json",
+    "title": "benchmark-proteinfamilies pipeline parameters",
+    "description": "Benchmark protein family reconstruction tools against manually curated InterPro families.",
+    "type": "object",
+    "$defs": {
+        "input_options": {
+            "title": "Input options",
+            "type": "object",
+            "description": "Pipeline mode and legacy input alias.",
+            "required": ["workflow_mode"],
+            "properties": {
+                "input": {
+                    "type": ["string", "null"],
+                    "description": "Legacy input parameter reserved for compatibility; mode-specific inputs are configured with PRE or POST parameters.",
+                    "default": null
+                },
+                "workflow_mode": {
+                    "type": "string",
+                    "description": "Select the workflow branch to run. Use 'pre' to sample curated InterPro families and create the benchmark universe; use 'post' to compare tool outputs against a PRE universe.",
+                    "default": null,
+                    "enum": ["pre", "post"]
+                }
+            }
+        },
+        "pre_options": {
+            "title": "PRE workflow options",
+            "type": "object",
+            "description": "Parameters used when workflow_mode is 'pre' and ignored by POST runs. Each reference database takes a *_db path, a *_latest_link URL used when that path is null, and a *_version string kept for provenance only.",
+            "properties": {
+                "interpro_hierarchy_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the InterPro ParentChildTreeFile.txt hierarchy.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "interpro_hierarchy_latest_link": {
+                    "type": "string",
+                    "description": "URL of the InterPro ParentChildTreeFile.txt fetched when interpro_hierarchy_db is null.",
+                    "default": "https://ftp.ebi.ac.uk/pub/databases/interpro/current_release/ParentChildTreeFile.txt"
+                },
+                "interpro_mapping_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the InterPro XML mapping file read by EXTRACT_CANDIDATE_INTERPRO_FAMILIES, typically interpro.xml.gz.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "interpro_mapping_latest_link": {
+                    "type": "string",
+                    "description": "URL of the InterPro XML mapping file fetched when interpro_mapping_db is null.",
+                    "default": "https://ftp.ebi.ac.uk/pub/databases/interpro/current_release/interpro.xml.gz"
+                },
+                "interpro_release": {
+                    "type": "string",
+                    "description": "InterPro release recorded for provenance in the process tag and execution report. Downloads follow the interpro_*_latest_link parameters, not this value.",
+                    "default": "current"
+                },
+                "skip_hamap": {
+                    "type": ["boolean", "string"],
+                    "fa_icon": "fas fa-ban",
+                    "description": "Skip the HAMAP member database entirely. On by default: the provider no longer serves the alignment archive that hamap_latest_link points to, so set this to false only together with hamap_db.",
+                    "default": true,
+                    "help_text": "Families belonging to this database are excluded from the benchmark universe. At least one of the four member databases must remain enabled. Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works.",
+                    "pattern": "^(true|false)$"
+                },
+                "hamap_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the HAMAP alignment directory.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "hamap_latest_link": {
+                    "type": "string",
+                    "description": "URL of the HAMAP archive fetched when hamap_db is null.",
+                    "default": "https://ftp.expasy.org/databases/hamap/old/hamap_alignments.tar.gz"
+                },
+                "hamap_version": {
+                    "type": "string",
+                    "description": "HAMAP release recorded for provenance in the process tag and execution report. Downloads follow hamap_latest_link, not this value.",
+                    "default": "current"
+                },
+                "skip_ncbifam": {
+                    "type": ["boolean", "string"],
+                    "fa_icon": "fas fa-ban",
+                    "description": "Skip the NCBIfam member database entirely.",
+                    "default": false,
+                    "help_text": "Families belonging to this database are excluded from the benchmark universe. At least one of the four member databases must remain enabled. Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works.",
+                    "pattern": "^(true|false)$"
+                },
+                "ncbifam_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the NCBIfam SEED alignment directory.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "ncbifam_latest_link": {
+                    "type": "string",
+                    "description": "URL of the NCBIfam archive fetched when ncbifam_db is null.",
+                    "default": "https://ftp.ncbi.nlm.nih.gov/hmm/current/hmm_PGAP.SEED.tgz"
+                },
+                "ncbifam_version": {
+                    "type": "string",
+                    "description": "NCBIfam release recorded for provenance in the process tag and execution report. Downloads follow ncbifam_latest_link, not this value.",
+                    "default": "current"
+                },
+                "skip_panther": {
+                    "type": ["boolean", "string"],
+                    "fa_icon": "fas fa-ban",
+                    "description": "Skip the PANTHER member database entirely.",
+                    "default": false,
+                    "help_text": "Families belonging to this database are excluded from the benchmark universe. At least one of the four member databases must remain enabled. Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works.",
+                    "pattern": "^(true|false)$"
+                },
+                "panther_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the PANTHER FASTA/MSA directory.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "panther_latest_link": {
+                    "type": "string",
+                    "description": "URL of the PANTHER archive fetched when panther_db is null.",
+                    "default": "https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER20.0_fasta.tgz"
+                },
+                "panther_version": {
+                    "type": "string",
+                    "description": "PANTHER release recorded for provenance in the process tag and execution report. Downloads follow panther_latest_link, not this value.",
+                    "default": "20.0"
+                },
+                "skip_pfam": {
+                    "type": ["boolean", "string"],
+                    "fa_icon": "fas fa-ban",
+                    "description": "Skip the Pfam member database entirely.",
+                    "default": false,
+                    "help_text": "Families belonging to this database are excluded from the benchmark universe. At least one of the four member databases must remain enabled. Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works.",
+                    "pattern": "^(true|false)$"
+                },
+                "pfam_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the Pfam seed alignment directory.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "pfam_latest_link": {
+                    "type": "string",
+                    "description": "URL of the Pfam archive fetched when pfam_db is null.",
+                    "default": "https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam37.2/Pfam-A.seed.gz"
+                },
+                "pfam_version": {
+                    "type": "string",
+                    "description": "Pfam release recorded for provenance in the process tag and execution report. Downloads follow pfam_latest_link, not this value.",
+                    "default": "37.2"
+                },
+                "swissprot_db": {
+                    "type": ["string", "null"],
+                    "description": "Path to the SwissProt FASTA used for decoy selection.",
+                    "default": null,
+                    "help_text": "Leave null to download it from the matching *_latest_link. Downloaded databases are published under <outdir>/pre/databases; point this parameter at that directory to reuse them on a later run instead of refetching."
+                },
+                "swissprot_latest_link": {
+                    "type": "string",
+                    "description": "URL of the gzipped SwissProt FASTA fetched when swissprot_db is null.",
+                    "default": "https://ftp.uniprot.org/pub/databases/uniprot/current_release/knowledgebase/complete/uniprot_sprot.fasta.gz"
+                },
+                "swissprot_version": {
+                    "type": "string",
+                    "description": "SwissProt release recorded for provenance in the process tag and execution report. Downloads follow swissprot_latest_link, not this value.",
+                    "default": "current"
+                },
+                "min_membership": {
+                    "type": ["integer", "string"],
+                    "description": "Minimum number of different sequences, compared without gaps, that a family needs to be sampled by PRE. Must be greater than zero.",
+                    "default": 25,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "num_per_db": {
+                    "type": ["integer", "string"],
+                    "description": "Number of InterPro families to sample per database in PRE mode. Must be greater than zero.",
+                    "default": 50,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "num_decoys": {
+                    "type": ["integer", "string"],
+                    "description": "Number of SwissProt decoy sequences to sample in PRE mode. Must be greater than zero.",
+                    "default": 10000,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "decoy_pool_factor": {
+                    "type": ["integer", "string"],
+                    "description": "SwissProt proteins drawn as candidates per decoy asked for. Raise it when PRE reports too few unrelated decoys; the decoy searches get slower.",
+                    "default": 3,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "seed": {
+                    "type": ["integer", "string", "null"],
+                    "description": "Optional random seed for reproducible PRE family and decoy sampling. When unset, PRE draws one and records it in the registry header.",
+                    "default": null,
+                    "pattern": "^\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a digit string is accepted here; PIPELINE_INITIALISATION coerces it and rejects anything outside 0..4294967295 (NumPy takes an unsigned 32-bit seed)."
+                }
+            }
+        },
+        "post_options": {
+            "title": "POST workflow options",
+            "type": "object",
+            "description": "Parameters used when workflow_mode is 'post'. PRE-output path parameters in this section are required for POST runs and ignored by PRE runs.",
+            "properties": {
+                "post_samplesheet": {
+                    "type": ["string", "null"],
+                    "description": "POST-only required CSV samplesheet with sample, tool, msa_dir, and optional clustering_tsv, input_fasta and trace columns.",
+                    "default": null
+                },
+                "pre_id_registry": {
+                    "type": ["string", "null"],
+                    "description": "POST-only required path to the PRE id_registry.tsv.",
+                    "default": null
+                },
+                "pre_universe_fasta": {
+                    "type": ["string", "null"],
+                    "description": "POST-only required path to the PRE combined universe FASTA.",
+                    "default": null
+                },
+                "pre_universe_sha256": {
+                    "type": ["string", "null"],
+                    "description": "POST-only required path to the PRE universe SHA256 checksum file.",
+                    "default": null
+                },
+                "pre_sampled_metadata": {
+                    "type": ["string", "null"],
+                    "description": "POST-only required path to the PRE sampled metadata CSV.",
+                    "default": null
+                },
+                "pre_sampled_fasta_dir": {
+                    "type": ["string", "null"],
+                    "description": "POST-only required path to the PRE sampled FASTA directory.",
+                    "default": null
+                },
+                "match_threshold": {
+                    "type": ["number", "string"],
+                    "description": "Minimum F1 threshold used to call generated/original family matches in POST reports.",
+                    "default": 0.5,
+                    "minimum": 0,
+                    "pattern": "^-?\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "association_threshold": {
+                    "type": ["number", "string"],
+                    "description": "Precision/recall threshold used for POST split and merge association calls.",
+                    "default": 0.1,
+                    "minimum": 0,
+                    "pattern": "^-?\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "max_unmapped_fraction": {
+                    "type": ["number", "string"],
+                    "description": "Maximum allowed fraction of generated sequence IDs that cannot be mapped through the PRE id registry.",
+                    "default": 0.05,
+                    "minimum": 0,
+                    "pattern": "^-?\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "max_ambiguous_fraction": {
+                    "type": ["number", "string"],
+                    "description": "Maximum allowed fraction of ambiguous generated sequence ID mappings through the PRE id registry.",
+                    "default": 0.01,
+                    "minimum": 0,
+                    "pattern": "^-?\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "min_intersection_size": {
+                    "type": ["integer", "string"],
+                    "description": "Minimum generated/original universe-id intersection size used for POST split and merge associations. Must be greater than zero.",
+                    "default": 3,
+                    "minimum": 1,
+                    "pattern": "^-?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here; PIPELINE_INITIALISATION coerces it and rejects non-numeric or non-positive values."
+                },
+                "min_universe_coverage": {
+                    "type": ["number", "string", "null"],
+                    "description": "Optional minimum generated universe coverage, checked for every run before it is scored.",
+                    "default": null,
+                    "minimum": 0,
+                    "pattern": "^\\d*\\.?\\d+$",
+                    "help_text": "Nextflow 26 passes CLI values as strings, so a string-encoded number is accepted here."
+                },
+                "scorecard_weights": {
+                    "type": ["object", "string", "null"],
+                    "description": "Optional POST exploratory scorecard weights, provided as a JSON/object map or key=value string for mean_f1, family_coverage, sequence_coverage, no_decoy_recruitment, and no_split_merge.",
+                    "default": null
+                },
+                "skip_multiqc": {
+                    "type": ["boolean", "string"],
+                    "description": "Skip MultiQC report generation for POST runs when true.",
+                    "default": false,
+                    "pattern": "^(true|false)$",
+                    "help_text": "Nextflow passes `--skip_x true` from the CLI as a string, so a string-encoded boolean is accepted here; the workflow coerces it. The bare flag form `--skip_x` also works."
+                }
+            }
+        },
+        "boilerplate_options": {
+            "title": "Boilerplate options",
+            "type": "object",
+            "description": "Common runtime, publishing, and notification parameters.",
+            "required": ["outdir"],
+            "properties": {
+                "outdir": {
+                    "type": "string",
+                    "description": "Required output directory for published pipeline results.",
+                    "default": null
+                },
+                "publish_dir_mode": {
+                    "type": "string",
+                    "description": "Nextflow publishDir mode used when publishing outputs.",
+                    "default": "copy",
+                    "enum": ["copy", "copyNoFollow", "link", "rellink", "symlink", "move"]
+                },
+                "email": {
+                    "type": ["string", "null"],
+                    "description": "Reserved no-op email notification parameter; defaults to null.",
+                    "default": null
+                },
+                "hook_url": {
+                    "type": ["string", "null"],
+                    "description": "Reserved no-op webhook notification parameter; defaults to null.",
+                    "default": null
+                }
+            }
+        }
+    },
+    "allOf": [
+        {
+            "$ref": "#/$defs/input_options"
+        },
+        {
+            "$ref": "#/$defs/pre_options"
+        },
+        {
+            "$ref": "#/$defs/post_options"
+        },
+        {
+            "$ref": "#/$defs/boilerplate_options"
+        }
+    ]
+}

@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
+"""Sample curated families per database, respecting the InterPro tree.
+
+Sampling walks the hierarchy rather than the flat family list: drawing uniformly from the list
+would over-represent whichever branch happens to be largest, and would also let a parent and its
+child both be drawn -- two "independent" families that share most of their sequences.
+
+`--seed` is optional and unset by default. A fresh random pool per PRE run is the sampling design;
+cross-run comparability is enforced by the universe checksum, not by seeding. Set it only to
+reproduce one specific PRE run.
+"""
 
 import argparse
+import numpy as np
 import pandas as pd
 import re
 from pathlib import Path
@@ -13,6 +24,10 @@ class Node:
         self.parent = None
         self.children = []
         self.depth = 0
+        self.descendants = set()
+        self.siblings = set()
+        self.ancestors = set()
+        self.relationships_cached = False
 
     def add_child(self, child_node):
         self.children.append(child_node)
@@ -20,29 +35,63 @@ class Node:
         child_node.depth = self.depth + 1
 
     def get_descendants(self):
-        descendants = set()
-        stack = self.children[:]
-        while stack:
-            node = stack.pop()
-            descendants.add(node.ipr_id)
-            stack.extend(node.children)
-        return descendants
+        if not self.relationships_cached:
+            descendants = set()
+            stack = self.children[:]
+            while stack:
+                node = stack.pop()
+                descendants.add(node.ipr_id)
+                stack.extend(node.children)
+            return descendants
+        return set(self.descendants)
 
     def get_siblings(self):
-        if not self.parent:
-            return set()
-        return {sibling.ipr_id for sibling in self.parent.children if sibling != self}
+        if not self.relationships_cached:
+            if not self.parent:
+                return set()
+            return {
+                sibling.ipr_id for sibling in self.parent.children if sibling != self
+            }
+        return set(self.siblings)
 
     def get_direct_parent(self):
         return self.parent.ipr_id if self.parent else None
 
     def get_ancestors(self):
+        if not self.relationships_cached:
+            ancestors = set()
+            current = self.parent
+            while current:
+                ancestors.add(current.ipr_id)
+                current = current.parent
+            return ancestors
+        return set(self.ancestors)
+
+
+def populate_relationship_caches(nodes):
+    for node in nodes.values():
+        node.siblings = (
+            {sibling.ipr_id for sibling in node.parent.children if sibling != node}
+            if node.parent
+            else set()
+        )
+
         ancestors = set()
-        current = self.parent
+        current = node.parent
         while current:
             ancestors.add(current.ipr_id)
             current = current.parent
-        return ancestors
+        node.ancestors = ancestors
+
+    for node in sorted(nodes.values(), key=lambda item: item.depth, reverse=True):
+        descendants = set()
+        for child in node.children:
+            descendants.add(child.ipr_id)
+            descendants.update(child.descendants)
+        node.descendants = descendants
+
+    for node in nodes.values():
+        node.relationships_cached = True
 
 
 def build_tree_from_text(tree_text):
@@ -69,6 +118,7 @@ def build_tree_from_text(tree_text):
             stack.append(node)
         else:
             stack[depth] = node
+    populate_relationship_caches(nodes)
     return root, nodes
 
 
@@ -84,12 +134,14 @@ def log_selection(logfile, picked, removed):
         f.write("\n")
 
 
-def sample_entries(df, tree_nodes, num_per_db, logfile):
+def sample_entries(df, tree_nodes, num_per_db, logfile, seed=None):
     selected = set()
     excluded = set()
 
     db_groups = df.groupby("db")
     samples_per_db = {db: [] for db in db_groups.groups}
+    # One stream for all picks: an integer given to each `sample` call would repeat the same draw.
+    rng = np.random.RandomState(seed)
 
     # Work through rounds, one pick per db in each round
     for round_i in range(num_per_db):
@@ -98,10 +150,11 @@ def sample_entries(df, tree_nodes, num_per_db, logfile):
             if available.empty:
                 continue
 
-            picked_row = available.sample(n=1).iloc[0]
+            picked_row = available.sample(n=1, random_state=rng).iloc[0]
             ipr = picked_row["interpro_id"]
             samples_per_db[db].append(picked_row)
             selected.add(ipr)
+            excluded.add(ipr)
 
             node = tree_nodes.get(ipr)
             if node:
@@ -109,8 +162,7 @@ def sample_entries(df, tree_nodes, num_per_db, logfile):
                 ancestors = node.get_ancestors()
                 siblings = node.get_siblings()
 
-                to_remove = descendants | ancestors | siblings | {ipr}
-                excluded |= to_remove
+                excluded |= descendants | ancestors | siblings
 
                 log_selection(
                     logfile,
@@ -135,6 +187,12 @@ def main():
     parser.add_argument("--num_per_db", type=int, default=50)
     parser.add_argument("--logfile", required=True)
     parser.add_argument("--output", required=True)
+    parser.add_argument(
+        "--seed",
+        type=int,
+        default=None,
+        help="Optional random seed for reproducible family sampling",
+    )
     args = parser.parse_args()
 
     df = pd.read_csv(args.interpro_file, sep="\t")
@@ -144,7 +202,7 @@ def main():
     _, nodes = build_tree_from_text(tree_text)
 
     Path(args.logfile).write_text("")  # Clear logfile
-    sampled = sample_entries(df, nodes, args.num_per_db, args.logfile)
+    sampled = sample_entries(df, nodes, args.num_per_db, args.logfile, args.seed)
     sampled.to_csv(args.output, index=False)
 
 

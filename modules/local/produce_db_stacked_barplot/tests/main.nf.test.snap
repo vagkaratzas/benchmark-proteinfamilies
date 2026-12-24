@@ -1,0 +1,67 @@
+{
+    "universe_fixture - jaccard edgelist - stacked barplot - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        "PRODUCE_DB_STACKED_BARPLOT",
+                        "python",
+                        "3.13.3"
+                    ]
+                ],
+                "2": [
+                    [
+                        "PRODUCE_DB_STACKED_BARPLOT",
+                        "matplotlib",
+                        "3.10.3"
+                    ]
+                ],
+                "3": [
+                    [
+                        "PRODUCE_DB_STACKED_BARPLOT",
+                        "pandas",
+                        "2.2.3"
+                    ]
+                ],
+                "barplot": [
+                    [
+                        "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "stacked_barplot.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_matplotlib": [
+                    [
+                        "PRODUCE_DB_STACKED_BARPLOT",
+                        "matplotlib",
+                        "3.10.3"
+                    ]
+                ],
+                "versions_pandas": [
+                    [
+                        "PRODUCE_DB_STACKED_BARPLOT",
+                        "pandas",
+                        "2.2.3"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "PRODUCE_DB_STACKED_BARPLOT",
+                        "python",
+                        "3.13.3"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:30:10.73993698",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

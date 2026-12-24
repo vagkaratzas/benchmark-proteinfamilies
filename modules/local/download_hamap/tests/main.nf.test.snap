@@ -1,0 +1,16 @@
+{
+    "no input - remote database - hamap alignments - stub": {
+        "content": [
+            [
+                [
+                    "MF_00001.msa:md5,6b5269e739a85ca2c15573fc53d25a3a"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T17:30:58.747890847",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

@@ -1,0 +1,38 @@
+title: benchmark-proteinfamilies POST
+custom_data:
+  split_merge_summary:
+    section_name: Split/merge summary
+    description: Directional split/merge topology and overlap between generated families, keyed on universe_id.
+    file_format: csv
+    plot_type: table
+    pconfig:
+      id: split_merge_summary
+      title: Split/merge summary
+  scorecard:
+    section_name: EXPLORATORY scorecard
+    description: Composite is exploratory until weights and association threshold are validated on real runs.
+    file_format: csv
+    plot_type: table
+    pconfig:
+      id: scorecard
+      title: EXPLORATORY scorecard
+  benchmark_comparison:
+    section_name: EXPLORATORY benchmark comparison
+    description: Rank 1 is the highest composite_exploratory value.
+    file_format: csv
+    plot_type: table
+    pconfig:
+      id: benchmark_comparison
+      title: EXPLORATORY benchmark comparison
+# MultiQC reads search patterns at the top level only; nested under custom_data they are ignored.
+sp:
+  split_merge_summary:
+    fn: "split_merge_summary_mqc.csv"
+  scorecard:
+    fn: "scorecard_mqc.csv"
+  benchmark_comparison:
+    fn: "benchmark_comparison_mqc.csv"
+  f1_jaccard_distribution:
+    fn: "f1_jaccard_distribution_mqc.png"
+  db_layer_coverage:
+    fn: "db_layer_coverage_mqc.png"

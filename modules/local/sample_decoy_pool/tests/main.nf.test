@@ -1,0 +1,53 @@
+nextflow_process {
+
+    name "Test Process SAMPLE_DECOY_POOL"
+    script "../main.nf"
+    process "SAMPLE_DECOY_POOL"
+
+    test("swissprot fixture - pool of two") {
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'pool' ], file(params.fixture_dir + "/pre/swissprot.fasta", checkIfExists: true) ]
+                input[1] = file(params.fixture_dir + "/pre/combined_db.faa", checkIfExists: true)
+                input[2] = 2
+                input[3] = 1
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+    test("swissprot fixture - pool of two - stub") {
+
+        options "-stub"
+
+        when {
+            process {
+                """
+                input[0] = [ [ id:'pool' ], file(params.fixture_dir + "/pre/swissprot.fasta", checkIfExists: true) ]
+                input[1] = file(params.fixture_dir + "/pre/combined_db.faa", checkIfExists: true)
+                input[2] = 2
+                input[3] = 1
+                """
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out).match() }
+            )
+        }
+
+    }
+
+}

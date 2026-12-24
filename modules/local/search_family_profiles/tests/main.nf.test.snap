@@ -1,0 +1,84 @@
+{
+    "one family - a relative and an unrelated protein - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "profile_hits.tbl:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        "SEARCH_FAMILY_PROFILES",
+                        "hmmer",
+                        "3.4"
+                    ]
+                ],
+                "hits": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "profile_hits.tbl:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_hmmer": [
+                    [
+                        "SEARCH_FAMILY_PROFILES",
+                        "hmmer",
+                        "3.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:41:13.706474817",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "one family - a relative and an unrelated protein": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "profile_hits.tbl:md5,bf682358e2311b45074235d340f89bc8"
+                    ]
+                ],
+                "1": [
+                    [
+                        "SEARCH_FAMILY_PROFILES",
+                        "hmmer",
+                        "3.4"
+                    ]
+                ],
+                "hits": [
+                    [
+                        {
+                            "id": "pool"
+                        },
+                        "profile_hits.tbl:md5,bf682358e2311b45074235d340f89bc8"
+                    ]
+                ],
+                "versions_hmmer": [
+                    [
+                        "SEARCH_FAMILY_PROFILES",
+                        "hmmer",
+                        "3.4"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:40:51.653663594",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

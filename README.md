@@ -1,6 +1,37 @@
-# benchamrk-proteinfamilies
+# benchmark-proteinfamilies
 
-Sample InterPro families (`pre` workflow) and test how well they can be reconstructed via nf-core/proteinfamilies (`post` workflow).
+Sample manually curated InterPro families (`pre` workflow) and measure how well **any** protein-family
+generation tool reconstructs them (`post` workflow). It answers: _which tool / parameter combinations
+match the quality of manual curation?_
+
+**[Interactive guide](https://vagkaratzas.github.io/benchmark-proteinfamilies/)**: why the universes are
+random, what POST measures, how to tune one tool in a loop and how to compare several.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap_dark.svg">
+  <img alt="Metro map: PRE builds the benchmark universe, you run your own family tool on it, POST scores and compares the runs" src="docs/images/metromap_light.svg" width="900">
+</picture>
+
+Three steps:
+
+1. **PRE** (runs once) — samples curated InterPro families from NCBIFAM, PANTHER, HAMAP and PFAM,
+   adds SwissProt decoys, and emits `combined_decoy.faa` plus `id_registry.tsv` and `universe.sha256`.
+2. **Your tool** — run outside this pipeline on `combined_decoy.faa`.
+3. **POST** — ingests a samplesheet of one or more tool runs and emits a ranked cross-run report.
+
+Protein-family tools do not round-trip sequence IDs: mgnifams emits `1814953751/178-297`,
+proteinfamilies emits `2632373804_177_299/1-122`, curated originals are keyed `Q9X1J3/1-250`. PRE
+therefore records identity at construction time in `id_registry.tsv`, and POST resolves every
+observed ID through it instead of guessing. Keep those three PRE files together — POST needs all of
+them, and it checks that they belong together.
+
+Requires Nextflow >= 24.04.2. A container or conda profile is required alongside any executor profile.
+
+> **Upgrading from v1.0.0?** Every parameter was renamed or replaced, and POST now needs the
+> `id_registry.tsv` and `universe.sha256` that v1.0.0 did not produce — so a v1.0.0 universe cannot
+> be scored by v2.0.0, and PRE must be rerun. See [CHANGELOG.md](CHANGELOG.md) for the mapping.
+
+Contributing? See **[AGENTS.md](AGENTS.md)**.
 
 ## pre-proteinfamilies
 
@@ -9,88 +40,270 @@ for NCBIFAM, PANTHER, HAMAP and PFAM protein families.
 Their member amino acid sequences are compiled in a fasta file,
 along with unrelated sequences from UniProt-SwissProt.
 
-A configuration file with the following paths must be provided:
+These decoys are proteins that no tool should put in a family. PRE draws a random pool of SwissProt
+proteins (`--decoy_pool_factor`, 3 per decoy asked for, one per SwissProt protein name) and keeps
+only those that are related
+
+- to no sampled family: no DIAMOND hit (`--sensitive --masking 0`, e-value up to 1) and no `hmmsearch` hit of a
+  profile built from each family (e-value up to 1);
+- to no other decoy, by the same DIAMOND search, so decoys have next to nothing to form families with.
+
+`pre/decoys/decoy_selection.tsv` counts what each step left out. PRE stops if the pool holds fewer
+unrelated proteins than `--num_decoys`; raise `--decoy_pool_factor` then.
+
+A configuration file can provide the following paths:
 
 ```
-interpo_hierarchy_file = '/path/to/interpro/ParentChildTreeFile.txt'
-id_mapping_file        = '/path/to/interpro/interpro.xml.gz'
-path_to_hamap          = '/path/to/hamap/hamap_alignments'
-path_to_ncbifam        = '/path/to/ncbifam/hmm_PGAP'
-path_to_panther        = '/path/to/panther/msa/PANTHER19.0_fasta'
-path_to_pfam           = '/path/to/pfam/37.2/seed/alignments'
-path_to_swissprot      = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
+params {
+    interpro_hierarchy_db = '/path/to/interpro/ParentChildTreeFile.txt'
+    interpro_mapping_db   = '/path/to/interpro/interpro.xml.gz'
+    skip_hamap            = false
+    hamap_db              = '/path/to/hamap/hamap_alignments'
+    ncbifam_db            = '/path/to/ncbifam/hmm_PGAP'
+    panther_db            = '/path/to/panther/msa/PANTHER20.0_fasta'
+    pfam_db               = '/path/to/pfam/37.2/seed/alignments'
+    swissprot_db          = '/path/to/uniprot/fasta/uniprot_sprot_parsed.fasta'
+}
 ```
+
+When any of these seven `*_db` parameters is `null`, the PRE workflow downloads that database from
+the matching `*_latest_link` parameter. Each database also has a `*_version` parameter, which is
+recorded for provenance only — the link, not the version, decides what gets fetched.
+
+Downloaded databases are published under `<outdir>/pre/databases`. To avoid refetching tens of GB on
+the next run, point the matching `*_db` parameter at the published directory:
+
+```bash
+# first run downloads everything
+nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results -profile singularity
+
+# later runs reuse it
+nextflow run benchmark-proteinfamilies --workflow_mode pre --outdir results2 -profile singularity \
+    --pfam_db results/pre/databases/pfam \
+    --panther_db results/pre/databases/panther
+```
+
+HAMAP is skipped by default (`--skip_hamap true`): no download link works. To include it, pass
+`--skip_hamap false --hamap_db <directory of .msa files>`.
+
+The four member databases can be skipped individually with `--skip_hamap`, `--skip_ncbifam`,
+`--skip_panther` and `--skip_pfam`; at least one must remain enabled. InterPro and SwissProt cannot
+be skipped: InterPro defines the curated families being sampled, and SwissProt supplies the decoys.
 
 Example versions and formats of the databases can be found [here](#protein-families-database-links-and-versions).
 
-An example run command looks like this:
-`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode pre -resume`
-
-## nf-core/proteinfamilies
-
-The generated output file named `combined_decoy.fasta` must be given as input to `nf-core/proteinfamilies` by placing its path in the `samplesheet.csv` input file.
+Useful knobs: `--min_membership 25 --num_per_db 50 --num_decoys 10000`. Add `--seed 42` only to
+reproduce a _specific_ PRE run — by default the family pool is intentionally random, because a fresh
+pool per PRE run is the sampling design. Comparability across tool runs comes from every run scoring
+against the same universe, which `universe.sha256` enforces, not from seeding.
 
 An example run command looks like this:
-`nextflow run proteinfamilies -c slurm.config -profile singularity,slurm --input samplesheet.csv --outdir /path/to/proteinfamilies/use-case/output_1 --clustering_tool cluster --cluster_size_threshold 3 --cluster_seq_identity 0.5 --hmmsearch_family_length_threshold 1 --remove_sequence_redundancy false --save_non_redundant_fams_fasta true -with-tower -resume`
+`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode pre --outdir results -resume`
+
+**PRE produces the artefacts POST needs:**
+
+```
+pre/combined_decoy.faa                             <- feed this to the family-generation tools
+pre/id_registry.tsv
+pre/universe.sha256
+pre/families/sampled/sampled_fasta/                <- the curated originals
+pre/families/sampled/updated_sampled_metadata.csv
+pre/decoys/decoy_selection.tsv                     <- how many candidates each decoy filter dropped
+pre/databases/                                     <- whatever was downloaded, for reuse
+```
+
+## nf-core/proteinfamilies 3.0.1
+
+Give `pre/combined_decoy.faa` to proteinfamilies 3.0.1 as the `fasta` of its samplesheet (`id,fasta`),
+once per arm. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; POST needs all three.
+The three arms run the same universe with proteinfamilies' defaults, except for:
+
+```bash
+COMMON="--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal -c conf/arms/trace.config"
+
+# 1. standard_lv1: 3.0.1 as shipped (--linclust-version 1)
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_lv1.csv --outdir standard_lv1 $COMMON
+
+# 2. standard_linclust2: the MMseqs2 default (Linclust2); the config drops --linclust-version 1
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_linclust2.csv --outdir standard_linclust2 $COMMON -c conf/arms/linclust2.config
+
+# 3. iterative: mgnifam
+nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input iterative.csv --outdir iterative --family_generation_algorithm iterative $COMMON
+```
+
+`conf/arms/linclust2.config` holds the six `ext.args` selectors of proteinfamilies 3.0.1 without
+`--linclust-version 1`; check it against that pipeline's `conf/modules.config` on every release.
+Run the commands from a clone of this repository, or give the config files by full path.
+
+The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamilies samplesheet row:
+
+| column           | value                                                                                                                                                                     |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `msa_dir`        | `<outdir>/families/<id>/<id>_full_msas.tar.gz`                                                                                                                            |
+| `input_fasta`    | `<outdir>/qc/<id>/<id>.faa`                                                                                                                                               |
+| `trace`          | the trace file `conf/arms/trace.config` writes, `<outdir>/pipeline_info/execution_trace_<timestamp>.txt`                                                                  |
+| `clustering_tsv` | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
+
+Each attempt of a run resumed with `-resume` writes its own trace file, and the last one lists the
+tasks of earlier attempts as `CACHED`, which are not counted. For such an arm, put the rows of all its
+trace files except the `CACHED` ones into one file, under one header, and give that file as `trace`.
+Leave out `ABORTED` rows too: they have no completion time, so wall time would stay empty. Wall time
+then includes the pauses between attempts.
 
 ## post-proteinfamilies
 
-During the `post` `workflow_mode`, general statistics are caluclated regarding the coverage of the original families that was achieved by the generated families.
+During the `post` `workflow_mode`, generated full-family MSAs are compared with the sampled original families. POST metrics resolve tool IDs through the PRE `id_registry.tsv` and score set intersections on `universe_id`; `parent_id` coverage is reported only as auxiliary QC and is not part of the ranking.
 
-A configuration file with the following output paths from both `pre` mode of `benchamrk-proteinfamilies` and the `nf-core/proteinfamilies` run must be provided:
+POST is samplesheet-driven:
 
 ```
-path_to_db_fasta             = '/path/to/benchmark_proteinfamilies/output/pre/families/sampled/combined_db.fasta'
-path_to_decoys               = '/path/to/benchmark_proteinfamilies/output/pre/decoys/decoys.fasta'
-path_to_sampled_metadata     = '/path/to/benchmark_proteinfamilies/output/pre/families/sampled/updated_sampled_metadata.csv'
-path_to_sampled_fasta_folder = '/path/to/benchmark_proteinfamilies/output/pre/families/sampled/sampled_fasta'
-
-path_to_alignments       = '/path/to/proteinfamilies/use-case/output_1/full_msa/filtered/hhsuite_reformat/use_case'
-path_to_mmseqs_tsv       = '/path/to/proteinfamilies/use-case/output_1/mmseqs/initial_clustering/mmseqs_createtsv/use_case.tsv'
-path_to_generated_fasta  = '/path/to/proteinfamilies/use-case/output_1/fasta/non_redundant_family_filtered/use_case'
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace
+standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt
+other_tool,mgnifams,/path/to/full_msa,,,
 ```
+
+`msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
+is not full family membership, and pointing at one measures something different. It can also be a
+`.tar.gz` / `.tgz` of that directory, with the files at the top level or under one top directory
+(proteinfamilies 3.0.1: `<id>_full_msas.tar.gz`). `clustering_tsv` is
+optional. When it is present, POST runs the clustering investigation, cross-checks cluster IDs, and
+uses that cross-check to detect exactly this seed-MSA misconfiguration; when absent, that process is
+skipped.
+
+`input_fasta` is optional: the uncompressed FASTA the tool consumed after its own preprocessing
+(proteinfamilies 3.0.1: `qc/<id>/<id>.faa`). Every record must be a sequence of this universe under
+its universe id, and every MSA member must be in it, or the run fails. POST then reports
+`input_loss`, the curated sequences that preprocessing dropped. Take `msa_dir` and `input_fasta` from
+the same tool run: members are checked by id only, so POST cannot see a mismatch between the two.
+
+`trace` is optional: the Nextflow trace file of the tool run, written with `-c conf/arms/trace.config`
+(it records `task_id,name,status,submit,complete,realtime,%cpu`, `submit` and `complete` as epoch
+milliseconds). POST reports CPU hours (the sum over `COMPLETED` tasks of `realtime` x `%cpu`) and wall
+time (the latest `complete` minus the earliest `submit` of the tasks that were not `CACHED`), beside
+the counts of completed, failed, cached and incomplete tasks, in `post/<sample>/runtime/runtime.tsv`
+and as columns of `benchmark_comparison.csv`. A run without a trace has empty cells there, not zero;
+a trace whose dates are formatted instead of epoch milliseconds, or with a task that has no
+completion time or completes before its submit (the clock was set back), gives CPU hours but no wall
+time.
+
+`sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
+digit. The full paths of `msa_dir`, `clustering_tsv`, `input_fasta` and `trace` must not contain any of
+`$ * ? [ ] { } \`.
+
+A configuration file must provide the PRE outputs used to build the tool input:
+
+```
+params {
+    workflow_mode          = 'post'
+    post_samplesheet       = '/path/to/post_samplesheet.csv'
+    pre_id_registry        = '/path/to/pre/id_registry.tsv'
+    pre_universe_fasta     = '/path/to/pre/combined_decoy.faa'
+    pre_universe_sha256    = '/path/to/pre/universe.sha256'
+    pre_sampled_metadata   = '/path/to/pre/families/sampled/updated_sampled_metadata.csv'
+    pre_sampled_fasta_dir  = '/path/to/pre/families/sampled/sampled_fasta'
+    association_threshold  = 0.1
+    min_intersection_size  = 3
+    scorecard_weights      = null
+    skip_multiqc           = false
+}
+```
+
+> **The tool runs and the PRE artefacts must come from the same experiment.** Universe ids repeat
+> across PRE runs (`bm0000001` is in every universe), so the MSAs of a run on _another_ universe can
+> pass with an `unmapped_fraction` of 0 and get a plausible, wrong score. Give `input_fasta`: it is
+> the only check that the tool used _this_ universe. A high `unmapped_fraction` only catches ids that
+> are not in this universe at all.
+> POST also checks, before scoring, that the registry, universe and sampled references come from one
+> PRE run. A registry from before `# registry_version=2` passes with a warning: its references
+> cannot be checked.
 
 An example run command looks like this:
-`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post -resume`
+`nextflow run benchmark-proteinfamilies -c slurm_benchmark.config -profile singularity,slurm --workflow_mode post --outdir results -resume`
+
+### POST output
+
+```
+post/<sample>/reproducibility_stats/   jaccard_similarities.csv, jaccard_qc.tsv,
+                                       unmapped.tsv, ambiguous.tsv, decoy_stats.csv
+post/<sample>/family_metrics/          family_metrics.tsv        (tp/fp/fn, P/R/F1, jaccard)
+post/<sample>/split_merge/             split_merge_summary.tsv, original_overlap_baseline.tsv
+post/<sample>/scorecard/               scorecard.tsv
+post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt
+post/<sample>/runtime/                 runtime.tsv
+post/comparison/                       benchmark_comparison.csv  <- the ranked answer
+                                       paired_comparison.csv     (every two runs, family by family)
+pipeline_info/                         software_versions.yml
+```
+
+- `family_metrics.tsv`: one row for every generated/original pair with a non-empty `universe_id` intersection. `precision_denom=|G|`, `recall_denom=|O|`, `f1` is their harmonic mean, and `jaccard_denom=|G union O|`.
+- `sequence_coverage.txt`: curated sequences recovered per `db_layer`. `input_loss` counts those absent from `input_fasta`, lost before family generation (empty without `input_fasta`).
+- `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`. Two columns measure how far the generated families repeat each other: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and `multi_family_fraction` (share of the recruited sequences, decoys included, that sit in two or more families). Both are also in `benchmark_comparison.csv`; neither enters the composite.
+- `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
+- `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
+  `EXPLORATORY` composite (rank 1 = highest, sorted descending), with every raw component published
+  beside it so the ranking is auditable.
+
+- `post/comparison/paired_comparison.csv`: every two runs over the same curated families. Each family
+  counts with its best F1 in a run, any overlap, and with 0 if the run missed it. `mean_difference` is
+  `run_a` minus `run_b` (`run_a` ranks higher), with a 95 % bootstrap interval (`ci95_low`, `ci95_high`;
+  5000 draws, fixed seed) and the families that `run_a` does better, worse or within 0.01; one row for
+  `all` and one per `db_layer`. The interval covers the choice of families, not a rerun of the tool or
+  another universe. Not part of the composite.
+- Decoy contamination: `curated_count` and `contaminating_decoy_count` in `decoy_stats.csv` count the
+  decoys in a family that also holds curated sequences. `benchmark_comparison.csv` sums them as
+  `contaminating_decoy_rows`, `n_contaminated_families` and `n_decoy_only_families`. They count MSA
+  rows: two regions of one decoy count twice. Families of decoys only do not harm a
+  curated family, so they are listed apart; PRE leaves few decoys that can form one. Not part of the composite.
+
+A `sample` may not be named `comparison` or `multiqc`: those are folders of the report.
+
+`match_threshold` (default 0.5, a reported family match) and `association_threshold` (default 0.1, an
+edge considered for split/merge topology) are two different notions of "match" in one report — never
+conflate them.
+
+**Always check `jaccard_qc.tsv` first.** If `unmapped_fraction` is not ≈ 0, the IDs did not resolve
+and no downstream number means anything.
+
+### Known limits of the report
+
+- The scorecard composite and its ranking ship labelled **EXPLORATORY**. Equal weights are
+  arbitrary-but-defensible, and `association_threshold = 0.1` is a heuristic; every raw component is
+  published so you can re-weight. Do not present the headline ranking as settled.
+- A tool that fully renames sequences (hash IDs, integer reindexing) cannot be resolved against the
+  registry. `unmapped_fraction` goes to 1.0 and the run fails loudly, by design; such a tool needs a
+  per-tool mapping file.
+- The three arms have run on one full universe only, which is not enough to rank them.
+- POST reopens the PRE files and `input_fasta` after it has checked them. Never rerun PRE into a folder
+  that a POST run is reading.
 
 ### Protein families database links and versions
 
-Need to first download and decompress the protein family SEED alignments from the following databases, then update path parameters accordingly.
+If internet access is unavailable on worker nodes, download and decompress the protein family SEED
+alignments yourself and set the `*_db` parameters above. Otherwise leave them as `null` and let the
+PRE workflow download each database from its `*_latest_link`.
 
 ```
 DB  ver link    last_update size
-NCBIFAM 17.0    https://ftp.ncbi.nlm.nih.gov/hmm/current/hmm_PGAP.SEED.tgz  2024-12-16 10:56    67M
-PANTHER 19.0    https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER19.0_fasta.tgz    2024    461M
-HAMAP   -   https://ftp.expasy.org/databases/hamap/hamap_alignments.tar.gz  2025-02-05 16:00    1.2G
+NCBIFAM current https://ftp.ncbi.nlm.nih.gov/hmm/current/hmm_PGAP.SEED.tgz  2026-06-25 10:24    77M
+PANTHER 20.0    https://data.pantherdb.org/ftp/panther_library/current_release/PANTHER20.0_fasta.tgz    2026-12-15 01:47    407M
+HAMAP   -   none: the provider's FTP no longer holds an alignment archive (the former .../hamap/old/hamap_alignments.tar.gz returns 404)
 PFAM    37.2    https://ftp.ebi.ac.uk/pub/databases/Pfam/releases/Pfam37.2/Pfam-A.seed.gz   2024-12-05 07:31    159M
 ```
 
-NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx.
+NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB — make sure
+`--outdir` has room for it.
 
-## Linting
-
-This repository uses [pre-commit](https://pre-commit.com/) to enforce consistent formatting. Install it once after cloning:
-
-```bash
-pip install pre-commit
-pre-commit install
-```
-
-Hooks run automatically on `git commit`. To run them manually against all files:
-
-```bash
-pre-commit run --all-files
-```
-
-The following hooks are configured:
-
-- **prettier** — formats Nextflow, YAML, and Markdown files
-- **trailing-whitespace / end-of-file-fixer** — general whitespace hygiene
-- **ruff** — Python linting and formatting (`bin/` scripts)
+> **These remote URLs have not been fetched in a run.** The download modules are exercised end to end
+> against local fixture archives; on 2026-12-18 a header request to each link, with redirects limited
+> to https, answered 200, except HAMAP (404, no replacement).
 
 ## Example file formats
 
-Example NF file: `NF000005.4.SEED`
+If you supply your own `*_db` paths, each directory should hold one alignment file per family, in
+whichever of these layouts that database uses. Format is detected by sniffing the file, not by
+extension.
+
+**NCBIFAM** — `NF000005.4.SEED`, FASTA-formatted (its `TIGRxxxxx.SEED` files are Stockholm instead):
 
 ```
 >AAG34545.1/3-119
@@ -99,222 +312,43 @@ ETSSGYPRIHAPELQEWGGTMAALVDPDGTLLRLIQN
 >WP_021018480.1/3-119
 DQATPNLPSRDFDSTAAFYEKLGFRSVFRDSGWMILQRGDLILEFFAHPELDPLASWFSCCLRLDDLAGFYERCKSVGIQ
 ETSRGYPRIHAPELQEWGGTMAALVDSDGTLLRLIQN
->SEP37262.1/3-119
-DHATPNLPSRDFDATIAFYERLGFRAGFRDTGWMILEREGLVLEFFAYPELDPLTSWFSCCLRLDHLAEFYAQCKAAGIP
-ESANGNPRLHAPKAQECGGIMAALIDLDGTLLRLIAN
->WP_000349358.1/2-118
-DHATPNLPSRDFDATVAFYERLGFRLRFRDTGWMILERGGLVLEFLRHPELDPLTSWFSCCLRLDDLAGFYAHCEAAGIT
-EATKGYPRLHAPQAQEWGGTMAALIDLDGTLLRLIAN
->WP_018641422.1/3-119
-DLAIPNLPSRSFDRTQEFYRRLGFTLAYRDDEWMILNRGRVVLEFFAHPGLDPLASWFSCCLRLDELSEFYELCKSAGLE
-EKGSGYPRLHPPEEQDGGGRMGALIDLDGTLLRLIQN
 ```
 
-Example TIGR file: `TIGR01051.1.SEED`
-
-```
-# STOCKHOLM 1.0
-SP|O83409|TOP1_TREPA/19-624             LVIVESPAKAQTIEKYLG.TQYVVRASMGHVIDLPKS.............................RLAIDIEHD..FQPEYITVRGRAQCLKELRTLSKQSLQVFLASDRDREGEAIAYHLAQSIQAYCDTP....IKRIVFNEITPHAIRAAIGHPVPIDTAKVNAQKARRVLDRLVGYHLCPLLWHKVKNGLSAGRVQSVALRLICEREVEVKRFVPEEYWTVEG.TFEKD......KKSFSALLILIQGKKAVFKS...................KQEATSAIGLFSQSEARVSQIRSFEKNVRPKQPFTTSTLQQCAANRLGFTSRKTMQVAQQLYEGVSLG.THRVGLITYMRTDSVRVSEAAVKEVRAWIATHFSDALPGTPN...RYAAKGK.SQDAHEAIRPT.YVAHTPERIKAHLTR...DQIRLYTLIWERFVASQMTDARVRSLTFEITA..G........PAVFSATETQVIEQGFYRVLKMLSPKDL......SKAVLPPTKEGEVVALHNVQSVQHFTQGPVRYTDASIVKMLEEKGIGRPSTYAPTISVLLDRYYVTRIQKQLMPTPLGKVISDLLTTYFHDVVDVSFTARMESKLDEVEEDKIKWNCVIADFYPAFSEKVST......VMKD..LNSMRGVFD...EKTDVVCSQCGD.TMVKKLGRFG..FFLACG.....KFP...ECRNTQPVP
-SP|P46799|TOP1_THEMA/8-587              YIVVESPAKAKTIKSILG.NEYEVFASMGHIIDLPKS.............................KFGVDLEKD..FEPEFAVIKGKEKVVEKLKDLAKK.GELLIASDMDREGEAIAWHIARVTNTLGRK......NRIVFSEITPRVIREAVKNPREIDMKKVRAQLARRILDRIVGYSLSPVLWRNFKSNLSAGRVQSATLKLVCDREREILRFVPKKYHRIT..............VNFDGLTAEIDVKEKKF......................FDAETLKEIQSIDELVVEEKKVSVKKFAPPEPFKTSTLQQEAYSKLGFSVSKTMMIAQQLYEGVETK.DGHIAFITYMRTDSTRVSDYAKEEARNLITEVFGEEYVGSKR..ERRKSNAK.IQDAHEAIRPT.NVFMTPEEAGKYLNS...DQKKLYELIWKRFLASQMKPSQYEETRFVLRTKDG........KYRFKGTVLKKIFDGYEKVWKTER..........NTGEFP.FEEGESVKPVVVKIEEQETKPKPRYTEGSLVKEMERLGIGRPSTYASTIKLLLNRGYIKKIRGYLYPTIVGSVVMDYLEKKYSDVVSVSFTAEMEKDLDEVEQGKKTDKIVLREFYESFSSVFD..............RNDRIVVD...FPTNQKCS.CGK.EMRLSFGKYG..FYLKC............ECGKTRSVK
-SP|P39814|TOP1_BACSU/5-612              LVIVESPAKAKTIERYLG.KKYKVKASMGHVRDLPKS.............................QMGVDIEQN..FEPKYITIRGKGPVLKELKTAAKKAKKVYLAADPDREGEAIAWHLAHSLDLDLNS.....DCRVVFNEITKDAIKESFKHPRMINMDLVDAQQARRILDRLVGYKISPILWKKVKKGLSAGRVQSVALRLIIDREKEINDFKPEEYWTIDG.TFLKG......QETFEASFFGKNGKKLPLNS...................EADVKEILSQLKGNQYTVEKVTKKERKRNPALPFTTSTLQQEAARKLNFRAKKTMMIAQQLYEGIDLGREGTVGLITYMRTDSTRISNTAVDEAAAFIDQTYGKEFLGGKR..KPAKKNEN.AQDAHEAIRPT.SVLRKPSELKAVLGR...DQMRLYKLIWERFVASQMAPAVLDTMSVDLTN..N........GLTFRANGSKVKFSGFMKVYVEGKDDQME....EKDRMLPDLQEGDTVLSKDIEPEQHFTQPPPRYTEARLVKTLEERGIGRPSTYAPTLDTIQRRGYVALDNKRFVPTELGQIVLDLIMEFFPEIINVEFTAKMERDLDHVEEGNTEWVKIIDNFYTDFEKRVKK......AES...EMKEVEIEP...EYAGEDCELCSS.PMVYKMGRYG..KFLACS.....NFP...DCRNTKPIV
-SP|P06612|TOP1_ECOLI/5-637              LVIVESPAKAKTINKYLG.SDYVVKSSVGHIRDLPTSGSAAKKSADSTSTKTAKKPKKDERGALVNRMGVDPWHN..WEAHYEVLPGKEKVVSELKQLAEKADHIYLATDLDREGEAIAWHLREVIGGDDAR.....YSRVVFNEITKNAIRQAFNKPGELNIDRVNAQQARRFMDRVVGYMVSPLLWKKIARGLSAGRVQSVAVRLVVEREREIKAFVPEEFWEVDASTTTPS......GEALALQVTHQNDKPFRPVN...................KEQTQAAVSLLEKARYSVLEREDKPTTSKPGAPFITSTLQQAASTRLGFGVKKTMMMAQRLYE.........AGYITYMRTDSTNLSQDAVNMVRGYISDNFGKKYLPESP..NQYASKEN.SQEAHEAIRPS.DVNVMAESLKD.MEA...DAQKLYQLIWRQFVACQMTPAKYDSTTLTVGA..G........DFRLKARGRILRFDGWTKVMPALRKGD.......EDRILPAVNKGDALTLVELTPAQHFTKPPARFSEASLVKELEKRGIGRPSTYASIISTIQDRGYVRVENRRFYAEKMGEIVTDRLEENFRELMNYDFTAQMENSLDQVANHEAEWKAVLDHFFSDFTQQLDK......AEKDPEEGGMRPNQM...VLTSIDCPTCGR.KMGIRTASTG..VFLGCSG...YALPPKERCKTTINLV
-OMNI|DR1374/48-701                      LVIVESPAKAKTIEKYLG.QGYAVESSVGHIRDLPRSAADIPEKYKG...........QA....WARLGLDVEHD..FQPLYVVSPEKKQKVAQLRKLAAEADEIILATDDDREGESIAWHLYQELKPKVPV......KRMVFHEITREAIQAAIAAPRQIDRNLVEAQEARRAVDRLYGYEVSPVLWRKVAPKLSAGRVQSVATRMLVERERERMRFVAATWWDVVVTAQALT..AQAGEQTFPARLTEVQGERLAAGKDFDPLTGQLRPGAGVRLLGEAEALAISEGLKGQTLKVLTAEEKPFTSRPPAPFITSTLQQEGSRKLRMSAQTTMRTAQRLYEG.........GYITYMRTDSTNLSSEAVNAARGQVKDMYGAPYLSPQP..RVYAKKSKNAQEAHEAIRPAGSTFRTPEQLRGELSG...DEWRLYDLIWKRTVASQMSDARGRSLRVRLGGQTASGQTADSVPVVLNASGRTIDFPGFLRAYVEGSDDPAA.ALEDRDTPLPPLKXGDAVRAQDVKAEDHETQPPARYTEASLVQALEGAGIGRPSTYASILGTIQDRGYALKKGTALVPSWTAFATSALLEHHFGTLVDYDFTAKMEEDLDEIAGGREHRVPYLRRFYLGEEG.......EGMALKPLIERQMGEIDARGIATIKVP.KLEGS.GIEVRVGRYG..PYMQR......GE...DKANLPEGMT
-SP|Q59567|TOP1_MYCTU/20-689             LVIVESPTKARKLASYLG.SGYIVESSRGHIRDLPRAASDVPAKYKS...........QP....WARLGVNVDAD..FEPLYIISPEKRSTVSELRGLLKDVDELYLATDGDREGEAIAWHLLETLKPRIPV......KRMVFHEITEPAIRAAAEHPRDLDIDLVDAQETRRILDRLYGYEVSPVLWKKVAPKLSAGRVQSVATRIIVARERDRMAFRSAAYWDILAKLDASVSDPDAAPPTFSARLTAVAGRRVATGRDFDSLG.TLRKGDEVIVLDEGSATALAAGLDGTQLTVASAEEKPYARRPYPPFMTSTLQQEASRKLRFSAERTMSIAQRLYEN.........GYITYMRTDSTTLSESAINAARTQARQLYGDEYVAPAP..RQYTRKVKNAQEAHEAIRPAGETFATPDAVRRELDGPNIDDFRLYELIWQRTVASQMADARGMTLSLRITGMSG......HQEVVFSATGRTLTFPGFLKAYVETVDELVGGEADDAERRLPHLTPGQRLDIVELTPDGHATNPPARYTEASLVKALEELGIGRPSTYSSIIKTIQDRGYVHKKGSALVPSWVAFAVTGLLEQHFGRLVDYDFTAAMEDELDEIAAGNERRTNWLNNFYFGGDHGVPDSVARSGGLKKLVGINLEGIDAREVNSIKLFDDTHGR.PIYVRVGKNG..PYLERLVAGDTGEPTPQRANLSDSIT
-SP|P73810|TOP1_SYNY3/4-637              LVIVESPTKARTIRNYLP.QDYRVEASMGHVRDLPASAEEVPAAYKD...........KS....WANLGVNVEDH..FSPLYVIPKSKKKVVKELQTALKNADEVILATDEDREGESISWHLLQLLQPKVPI......KRMVFHEITQEAIRSALENCRDIDENLVHAQETRRILDRLVGYTLSPLLWKKIAWGLSAGRVQSVAVRLIVQRERARRAFKTAGYWDLKAELEQNK...NP....FQAKLMTLGGTKLANGSDFDPNTGALLPDKQVVVLDEAQAIALKERLTGKPWAVVNTEEKPGVRKPSPPFTTSTLQQEANRKLGISARDTMRVAQKLYEE.........GYITYMRTDSVHLSDQAVTAARNCVQQMYGKEYLSPQP..KQYTTKSKGAQEAHEAIRPAGTEFRIPNQTG..LKD...RELALYELIWKRTVACQMADARITQLSVLLKVEDA..........EFRAAGKRIDFPGYFRAYVEGSDDPDA.ALENQEVILPPLKVGDRPNCREIDTVGHETQPPARYTEASLVKTLESEGVGRPSTYASIIGTIIDRGYVQMRSKALTPTFTAFAVVSLLESHFPDLVDTGFTSRMEQKLDEIAIGKTQWLPYLQGFFLGESG...........LENQVKVRQDQIDP....AIAKAIELENL.AAKVKIGKFG..PYIEIP...Q.GE.EIITASIPQDLT
-SP|Q9ZDK2|TOP1_RICPR/3-634              LVIVESPAKAKTINKYLG.DEFKVIASFGHIRDLPSK.............................KGSVLPDKN..FLMEYDISDKAGKYVDAIVKEARKAEVVYLATDPDREGESISWHVAEVIKEKNKVESDDFFKRVAFNEITKKAIMNAVANPRKLDTNLVNAQQARRALDYLVGFTLSPLLWRKLPGCKSAGRVQSVALRLICDREDEIERFKSEEYWDISLKMQNSN......NDLFTAKLTHVNDQKLKKFS................IINEKEAKDLTQKLKLQKFYVEKIEKKQQKRQPQPPFITSSLQQEAARKLGFSAKKTMQIAQKLYEGVDIG.KETIGLITYMRTDGVTLSNDAIADIRKLIDKNYGNQYLPIKP..RIYQSKVKNAQEAHEAIRPT.NITYTPDSLKQKLEK...DYYKLYELIWHRTIACQMENVIMDLVIANLASENK........EYLAKANGSIIAFDGFYKVYRESLDDEDE....EDNKMLPPLKEQEHIKTKEVIPNKHFTEPPPRYSEASLVKKLEELGIGRPSTYASILSVLQDRKYVALEKKRFIPEELGRLVTVFLVGFFKKYVEYDFTAGLENELDEIAAGKLEWKTALNNFWRGFNHNIESVNEQKITEIINYLQKALDYHLFGEDKESKVCPSCKTGQLSLKLGKFG..AFLACS.....NYP...ECTFKKSIV
-SP|P55991|TOP1_HELPY/4-605              LIIVESPAKAKTIKNFLD.KNYEVIASKGHVRDLSKF.............................ALGIKIDETG.FTPNYVVDKDHKELVKQIIELSKKASITYIATDEDREGEAIGYHVACLIGGKLES.....YPRIVFHEITQNAILNALKTPRKIDMSKVNAQQARRFLDRIVGFKLSSLIASKITKGLSAGRVQSAALKLVIDKEREIKAFKPLTYFTLDAYFES..........HLEAQLISYKGNKLKAQELID................EKKAQEIKNELEKESYAISSIVKKSKKSPTPPPFMTSTLQQSASSLLGFSPTKTMSIAQKLYEGVATP.QGVMGVITYMRTDSLNIAKEALEEARNKILKDYGKDYLPPKA..KVYSSKNKNAQEAHEAIRPT.SIILEPNALKDYLKP...EELRLYTLIYKRFLASQMQDALFESQSVVVACEKG..........EFKASGRKLLFDGYYKILGN..DD........KDKLLPNLKENDPIKLEKLESNAHVTEPPARYSEASLIKVLESLGIGRPSTYAPTISLLQNRDYIKVEKKQISALESAFKVIEILEKHFEEIVDSKFSASLEEELDNIAQNKADYQQVLKDFYYPFMDKIEA.............GKKNIISQKVHEKTGQSCPKCGG.ELVKKNSRYG..EFIACN.....NYP...KCKYVKQTE
-SP|P47368|TOP1_MYCGE/5-653              LVVIESPNKVKTLKQYLPSDEFEIVSTVGHIREMVYKNFGFDEN...................TYTPIWEDWTKNKQKNPKQKHLLSKFEIIKSIKAKASDAQNIFLASDPDREGEAISWHVYDLLDQKDKAK....CKRITFNEITKKAVVDALKQPRNIDLNWVESQFARQILDRMIGFRLSRLLN.SYLQAKSAGRVQSVALRFLEEREKEIAKFVPRFWWTVDVLLNKENNQKVVCANKSIPLVLREINPELSASLKLDFEAAENVSG..IDFLNEASATRFANQLTGEYEVYFIDEPKIYYSSPNPVYTTASLQKDAINKLGWSSKKVTMVAQRLYEGISVN.GKQTALISYPRTDSIRISNQFQSECEKYIEKEFGSHYLADKNKLKRHKKDEKIIQDAHEGIHPT.YITITPNDLKNGVKR...DEFLLYRLIWIRTVASLMADAKTSRTIVRFINQKN..........KFYTSSKSLLFDGYQRLYEEIKPNTKD....ELYIDLSKLKIGDKFSFEKISVNEHKTNPPPRYTQASLIEELEKSNIGRPSTYNTMASVNLERGYANLVNRFFYITELGEKVNNELSKHFGNVINKEFTKKMEKSLDEIAENKVNYQEFLKQFWTNFKSDVK............LAENSIQKVKKEKELVERDCPKCNQ.PLVYRYTKRGNEKFVGCS.....DFP...KCKYSEFSN
-//
-```
-
-Example PANTHER file: `PTHR10059.fasta`
+**PANTHER** — `PTHR10059.fasta`, FASTA with pipe-delimited cross-references in the header:
 
 ```
 >BOVIN|Ensembl=ENSBTAG00000001570|UniProtKB=P11052
 MWLQNLLLLGTVVCSFSAPTRPPNTATRPWQHVDAIKEALSLLNHSSDTDAVMNDTEVVS
 EKFDSQEPTCLQTRLKLYKNGLQGSLTSLMGSLTMMATHYEKHCPPTPETSCGTQFISFK
-NFKEDLKEFLFIIPFDCWEPAQK
->PIG|Ensembl=ENSSSCG00000023737.3|UniProtKB=I3L8Q3
-MWLQNLLLLGTVVCSISAPTRPPSPVTRPWQHVDAIKEALSLLNNSNDTAAVMNETVDIV
-CEMFDPQEPTCVQTRLNLYKQGLRGSLTRLKSPLTLLAKHYEQHCPLTEETSCETQSITF
-KSFKDSLNKFLFTIPFDCWGPVKK
->PANTR|Ensembl=ENSPTRG00000017212.2|UniProtKB=H2QRG1
-MWLQSLLLLGTVACSISAPARSPSPSTQPWEHVNAIQEARRLLNLSRDTAAEMNETVEVV
-SEMFDLQEPTCLQTRLELYKQGLRGSLTKLKGPLTMMASHYKQHCPPTPETSCATQIITF
-ESFKENLKDFLLVIPLDCWEPVQE
->FELCA|Ensembl=ENSFCAG00000003852.5|UniProtKB=A0A0A0MPY1
-MWLQNLLFLGTVVCSISAPTSSPSSVTRPWQHVDAIKEALSLLNNSSEITAVMNEAVEVV
-SEMFDPEEPKCLQTHLKLYEQGLRGSLISLKEPLRMMANHYKQHCPLTPETPCETQTITF
-KNFKENLKDFLFNIPFDCWKPV
->CANLF|Ensembl=ENSCAFG00845009774.1|UniProtKB=A0A8I3ND87
-MWLQNLLFLGTVVCSISAPTRSPTLVTRPSQHVDAIQEALSLLNNSNDVTAVMNKAVKVV
-SEVFDPEGPTCLETRLQLYKEGLQGSLTSLKNPLTMMANHYKQHCPPTPESPCATQNINF
-KSFKENLKDFLFNIPFDCWGKTSQELSTPPRPVVVFCIGTEQ
->PIG|Ensembl=ENSSSCG00015030234|UniProtKB=Q29118
-MWLQNLLLLGTVVCSISAPTRPPSPVTRPWQHVDAIKEALSLLNNSNDTAAVMNETVDVV
-CEMFDPQEPTCVQTRLNLYKQGLRGSLTRLKSPLTLLAKHYEQHCPLTEETSCETQSITF
-KSFKDSLNKFLFTIPFDCWGPVKK
->RAT|RGD=621065|UniProtKB=P48750
-MWLQNLLFLGIVVYSFSAPTRSPNPVTRPWKHVDAIKEALSLLNDMRALENEKNEDVDII
-SNEFSIQRPTCVQTRLKLYKQGLRGNLTKLNGALTMIASHYQTNCPPTPETDCEIEVTTF
-EDFIKNLKGFLFDIPFDCWKPVQK
->MACMU|Ensembl=ENSMMUG00000016915.4|UniProtKB=Q9GL44
-MWLQGLLLLGTVACSISAPARSPSPGTQPWEHVNAIQEARRLLNLSRDTAAEMNKTVEVV
-SEMFDLQEPSCLQTRLELYKQGLQGSLTKLKGPLTMMASHYKQHCPPTPETSCATQIITF
-QSFKENLKDFLLVIPFDCWEPVQE
->MOUSE|MGI=MGI=1339752|UniProtKB=P01587
-MWLQNLLFLGIVVYSLSAPTRSPITVTRPWKHVEAIKEALNLLDDMPVTLNEEVEVVSNE
-FSFKKLTCVQTRLKIFEQGLRGNFTKLKGALNMTASYYQTYCPPTPETDCETQVTTYADF
-IDSLKTFLTDIPFECKKPGQK
 >HUMAN|HGNC=2434|UniProtKB=P04141
 MWLQSLLLLGTVACSISAPARSPSPSTQPWEHVNAIQEARRLLNLSRDTAAEMNETVEVI
 SEMFDLQEPTCLQTRLELYKQGLRGSLTKLKGPLTMMASHYKQHCPPTPETSCATQIITF
-ESFKENLKDFLLVIPFDCWEPVQE
->GORGO|Ensembl=ENSGGOG00000001046.3|UniProtKB=G3QFF8
-MWLQSLLLLGTVACSISAPARSPSPSTQPWEHVNAIQEARRLLNLSRDTAAEMNGTVEVI
-SEMFDLQEPTCLQTRLELYKQGLQGSLTKLKGPLTMMASHYKQHCPPTPETSCATQIITF
-ESFKENLKDFLLVIPFDCWEPVQE
->FELCA|Gene=CSF2|UniProtKB=O62757
-MWLQNLLFLNTVVCSISAPTSSPSSVTRPWQHVDAMKEALSLLNNSSEITAVMNETVEVV
-SEMFDPEEPKCLQTHLKLYEQGLRGSLISLKEPLRMMANHYKQHCPLTPETPCETQTITF
-KNFKEKLKDFLFNNPFDCWGPDQK
->CANLF|Ensembl=ENSCAFG00805013973|UniProtKB=P48749
-MWLQNLLFLGTVVCSISAPTRSPTLVTRPSQHVDAIQEALSLLNNSNDVTAVMNKAVKVV
-SEVFDPEGPTCLETRLQLYKEGLQGSLTSLKNPLTMMANHYKQHCPPTPESPCATQNINF
-KSFKENLKDFLFNIPFDCWKPVKK
->HORSE|Ensembl=ENSECAG00000009678.3|UniProtKB=B1AB91
-MWLQNLLLLGTVVYSMPAPTRQPSPVTRPWQHVDAIKEALSLLNNSSDTAAIMNETVEVV
-SETFDAEELTCLQTRLKLYKQGLRGSLIKLEGPLTMMASHYKQHCPPTLETSCATQMITF
-KSFKKNLKDFLFEIPFDCWSQPRSKAGLPARS
 ```
 
-Example HAMAP file: `MF_00264.msa`
+**HAMAP** — `MF_00264.msa`, FASTA-formatted with a metadata-laden description line:
 
 ```
 >A0A0S3QRG7_THET7 L=1  103.017  11200 pos.        1 -     230 [   21,    -4] T|A0A0S3QRG7|A0A0S3QRG7_THET7
 --------------------MSVVELREIQALNTLVFETLGQPEKEREFKFKTLKRWGLD
 LILGKKNGSETYFVSEYGKRHKGDVYTEDGVEYEVSEILEELPSNKKLFAHIEMKDGRAY
-LVGQLREGDD.NIEILRLPAASLLLAYFKKHRLHHLIEALRNVGTATELVKQRG-QEGKP
-YPFEQLPNVARIFLREAKKVEKE-AGFGRVALAYFGENkDGDARFRVSWLLPTIALFELD
-IAEKADKILAAFK---
 >C5A445_THEGJ L=1  134.298  14670 pos.        1 -     222 [   30,    -4] T|C5A445|C5A445_THEGJ
 -----------------------------MLEGYYIVENTGVVPAERRFKFKDLKAWGYD
 LHLGTIDGKEAYFVSRTGTHEEGETYTQDGREYHITETQREIPKNARLLARIVIERGQPY
-LEFWLEAEEA.NYPLAKEDPRLILHRFWTAKKFNQLEKHVGSVGLTTDFFKDRVFVKSLP
-LPFEEYPPKVRRVLREVRDVHRDLTGFGRFVFQYYGEE.DKTHNYRLWWLLPTIHLFDIE
-VSNEVDKILAMLD---
->W0I238_9EURY L=1  134.415  14683 pos.        1 -     222 [   30,    -4] T|W0I238|W0I238_9EURY
------------------------------MLEGYYIIENSGVVPAERRFKFKDLKAWGYD
-LHLGTIEGERAYFVSGAGEREEGETYTVKGKEYHITETQQEIPSNARLLAKIVIEKGQPY
-LVFWLEEEEQ.TFPLAKEDPRIILRRFWEAKKFKQLLKHVNSVGLTTDFYKDNVFTRSIP
-LPYEEYPPKVRRVLREVRDIHRDLTGFGRFVFQYYGEE.DKMHNYRLWWLLPTIYLFDVE
-IANEIDKILGMLD---
->Y1314_PYRHO L=1  143.664  15709 pos.        1 -     225 [   27,    -4] S|O59052|Y1314_PYRHO
---------------------------MIKMLEGYYIIENPGVVPAERRFRMKDLKAWGYD
-LHLGTIEGERAYFISKTGERHEGETYIFKGKEYHVSRTQKEIPENARLLARIIIERGNPY
-LEVWLEEEDV.KFPLTKEDPRIILKRIWEKEKLNQLLKHVRAVGLTTDFYKDNVFTQGIP
-LPYEEYPPKVRRVLREVKDIHRDLTGFGRFVFQYFGEV.DKMHNYRLYWTLPTLHLFDID
-IANEVDKVLGMLD---
->Y1463_METJA L=1  114.691  12495 pos.        1 -     233 [   22,    -1] S|Q58858|Y1463_METJA
----------------------MVVDAKEVEMINTLVFETLGNPEKEREFKLKSLKRWGFD
-LIFGKVDGKETYFTVELDERKAGDKFSKDGKEYEVIEVLQELPKNTELYAHIEMEMGKAY
-IVCQLRDEDGkNTEVLRVPAATLLLAFLKKNKLANIIKAIKNVGISLELSMQNG-VGGKP
-LSYEELPNVARRFIRSARKVEKE-TGFGRLSFAYYGETkDGEPRYRFSWLLPTIALFDLD
-IAKKVEQTLGILKVSE
->Y1488_PYRFU L=1  142.104  15536 pos.        1 -     222 [   30,    -4] S|Q8U0U4|Y1488_PYRFU
------------------------------MLEGYYIIENPGVVPSERRFRMKDLKAWGYD
-LHLGTIEGERAYFVSRTGEREEGETYSLQGKTYHIEKTEKEIPENARLLARIVIERGQPY
-LEFWLEEEDT.VYPLAKEDPRIILKRLWEKEKLNQLLKHVRAVGLTTDFYKDTVFIKSIP
-LPYEEYPPKVRRVLREVRDIHRDIMGFGRFVFQYFGEE.NKTHNYRLHWTLPTLHLFDVE
-IANEIDKVLGMLD---
->Y2294_THEKO L=1  139.778  15278 pos.        1 -     222 [   30,    -4] S|Q5JDC5|Y2294_THEKO
------------------------------MLEGYYIVENTGVVPAERRFKFKDLKAWGYD
-LHLGTIDGREAYFVSKAGTREEGETYTEGGKEYHISETQKEIPKNARLLARIVIEKGQPY
-LEFWLDTEDG.NFPLAKEDPRLILHRFWTEKKFNQLEKHVGSVGLTTDFFKDRVFVKSIP
-LPYEEYPPKVRRVLREVRDVHRDLTGFGRFVFQYFGEE.DKTHQYRLWWLLPTIHLFDVE
-VSNEVDKILAMLD---
->Y756_AQUAE L=1  109.111  11876 pos.        1 -     229 [   21,    -4] S|O66958|Y756_AQUAE
---------------------MDKKELVEKIALNTLVFETLGQPEKEREFTIQDLRRWGFD
-LILGKKNGVRTFFASQAG-REVGDKWEEGGATYEIEEILLELPENKKLFAHIETSEGVAY
-IVAELREGKE.NLEILRTPAPTLLMAFFKKHRLHELANNLKSVGVITEFYKQRG-RESLP
-LPYKKLPLVARDFLERAKKVEKM-AGFGRVALAYFGKTrEKDNRFRVSWLLPTIALFDID
-ISEKANTALEEFK---
->Y832_PYRAB L=1  143.456  15686 pos.        1 -     222 [   30,    -4] S|Q9V0F7|Y832_PYRAB
------------------------------MMEGYYIIENPGVVPAERRFRMKDLKAWGYD
-LHLGTIEGERAYFVSKVGERREGEKYQVGGKEYYIEETQKDIPGNARLLARIVIERGNPY
-LEFWLEEEDT.KFPLAKEDPRIILKRIWEKEKLNQLLKHVRAIGLTTDFYKDNVFIKSIP
-LPYEEYPPKVRRVLREVRDIHRDLTGFGRFVFQYFGEV.EKAHNYRLHWTLPTLHLFDVD
-IANEVDKILGMLD---
 ```
 
-PFAM requires some preprocessing to break the single STOCKHOLM formatted SEED file into multiple ones.
-
-Example PFAM file: `PF00093.sto`
+**PFAM** — Stockholm, and the one database needing preprocessing: Pfam ships every family
+concatenated in a single `Pfam-A.seed`, which the pipeline splits into one `PFxxxxx.sto` per family,
+keyed on the `#=GF AC` accession. Supply either the original `Pfam-A.seed` via `--pfam_latest_link`,
+or an already-split directory via `--pfam_db`.
 
 ```
 # STOCKHOLM 1.0
 #=GF ID   VWC
 #=GF AC   PF00093.24
 #=GF DE   von Willebrand factor type C domain
-#=GF PI   vwc;
-#=GF AU   Sonnhammer ELL;0000-0002-9015-5588
-#=GF SE   Published_alignment
-#=GF GA   27.60 27.60;
-#=GF TC   27.60 27.60;
-#=GF NC   27.50 27.50;
-#=GF BM   hmmbuild  HMM.ann SEED.ann
-#=GF SM   hmmsearch --cpu 4 -E 1000 -Z 81514348 HMM pfamseq
-#=GF TP   Domain
-#=GF WK   Von_Willebrand_factor_type_C_domain
-#=GF CL   CL0451
-#=GF RN   [1]
-#=GF RM   7687569
-#=GF RT   The modular architecture of a new family of growth regulators
-#=GF RT   related to connective tissue growth factor.
-#=GF RA   Bork P;
-#=GF RL   FEBS Lett 1993;327:125-130.
-#=GF DR   INTERPRO; IPR001007;
-#=GF DR   SO; 0000417; polypeptide_domain;
-#=GF CC   The high cutoff was used to prevent overlap with Pfam:PF00094.
 #=GF SQ   19
-#=GS CO5A2_HUMAN/41-96         AC P05997.3
-#=GS CO3A1_MOUSE/33-89         AC P08121.4
-#=GS CO2A1_MOUSE/34-88         AC P28481.2
-#=GS CO1A1_HUMAN/40-95         AC P02452.6
-#=GS CO1A1_CHICK/33-88         AC P02457.3
-#=GS A0A6I8RQ44_XENTR/324-378  AC A0A6I8RQ44.2
-#=GS TSP1_HUMAN/318-372        AC P07996.2
-#=GS TSP2_MOUSE/320-374        AC Q03350.2
-#=GS TSP2_CHICK/326-380        AC P35440.1
-#=GS SOG_DROME/941-1019        AC Q24025.1
-#=GS SOG_DROME/832-898         AC Q24025.1
-#=GS SOG_DROME/102-174         AC Q24025.1
-#=GS CCN1_CHICK/100-163        AC P19336.1
-#=GS CCN3_CHICK/106-169        AC P28686.1
-#=GS CCN2_HUMAN/103-166        AC P29279.2
-#=GS VWF_HUMAN/2257-2325       AC P04275.4
-#=GS VWF_HUMAN/2431-2494       AC P04275.4
-#=GS VWF_HUMAN/2582-2644       AC P04275.4
-#=GS SOG_DROME/744-803         AC Q24025.1
-CO5A2_HUMAN/41-96                    CT.QNGQMYLNRDIWKPAP........CQ.ICVCDN........GAILCDKIE..CQD.....VLDCADP................VTPPGECCP..VC
-CO3A1_MOUSE/33-89                    CS.HLGQSYESRDVWKPEP........CQ.ICVCDS........GSVLCDDII..CDEE....PLDCPNP................EIPFGECCA..IC
-CO2A1_MOUSE/34-88                    CL.QNGQRYKDKDVWKPSS........CR.ICVCDT........GNVLCDDII..CED......PDCLNP................EIPFGECCP..IC
-CO1A1_HUMAN/40-95                    CV.QNGLRYHDRDVWKPEP........CR.ICVCDN........GKVLCDDVI..CDE.....TKNCPGA................EVPEGECCP..VC
-CO1A1_CHICK/33-88                    CV.QDGLTYNDKDVWKPEP........CQ.ICVCDS........GNILCDEVI..CED.....TSDCPNA................EIPFGECCP..IC
-A0A6I8RQ44_XENTR/324-378             CL.HNGVLHKNRDEWTVDS........CT.ECTCQN........SATICRKVS..CPL......MPCTNA................TIPDGECCP..RC
-TSP1_HUMAN/318-372                   CY.HNGVQYRNNEEWTVDS........CT.ECHCQN........SVTICKKVS..CPI......MPCSNAT............VP....DGECCP..RC
-TSP2_MOUSE/320-374                   CV.QEGRIFAENETWVVDS........CT.TCTCKK........FKTVCHQIT..CSP......ATCANP................SFVEGECCP..SC
-TSP2_CHICK/326-380                   CW.QDGRVFADSESWIVDS........CT.KCTCQD........SKIVCHQIT..CPP......VSCADP.............SF...IEGECCP..VC
-SOG_DROME/941-1019                   CK.VVNKVYENGQEWHPILMSH.GEQKCI.KCRCKD........SKVNCDRKR..CSR......STCQQQTRVTSKRRLFEKPDAAAPAIDECCS.TQC
-SOG_DROME/832-898                    CR.LGEQFHPAGASWHPFLPPN.GFDTCT.TCSCDPL......TLEIRCPRLV..CPP......LQCSEK.............LAYRPDKKACCK..IC
-SOG_DROME/102-174                    CQ.FGKVLRELGSTWYADLGPPFGVMYCI.KCECVAIPKKRRIVARVQCRNIKNECPP......AKCDDP................ISLPGKCCK..TC
-CCN1_CHICK/100-163                   CE.YNSKIYQNGESFQPN.........CKHQCTCID........GAVGCIPL...CPQELSLPNLGCPSP..............RLVKVPGQCCEEWVC
-CCN3_CHICK/106-169                   CV.FDGMIYRNGETFQPS.........CKYQCTCRD........GQIGCLPR...CNLGLLLPGPDCPFP..............RKIEVPGECCEKWVC
-CCN2_HUMAN/103-166                   CI.FGGTVYRSGESFQSS.........CKYQCTCLD........GAVGCMPL...CSMDVRLPSPDCPFP..............RRVKLPGKCCEEWVC
-VWF_HUMAN/2257-2325                  CIGEDGVQHQFLEAWVPDHQ......PCQ.ICTCLS.......GRKVNCTTQP..CPTAKAPTCGLCEVA..............RLRQNADQCCPEYEC
-VWF_HUMAN/2431-2494                  CV.HRSTIYPVGQFWEEG.........CD.VCTCTDMEDAVMGLRVAQCSQKP..CE.......DSCRSG.............FTYVLHEGECCG..RC
-VWF_HUMAN/2582-2644                  CM.LNGTVIGPGKTVMIDV........CT.TCRCMVQVG.VISGFKLECRKTT..C........NPCPLG.............YKEENNTGECCG..RC
-SOG_DROME/744-803                    CF.HSGRFYNESEQWRSAQD......SCQ.MCACLR........GQSSCEVIK..CPA......LKCKST.............EQLLQRDGECCP..SC
-#=GC seq_cons                        Ch.psGphYpss-sWpss.........Cp.hCsCps........uplhCcpl...Cs.......hsCsss..................s.GECCs..hC
+CO5A2_HUMAN/41-96     CT.QNGQMYLNRDIWKPAP........CQ.ICVCDN........GAILCDKIE..CQD.....VLDCADP......VTPPGECCP..VC
+CO3A1_MOUSE/33-89     CS.HLGQSYESRDVWKPEP........CQ.ICVCDS........GSVLCDDII..CDEE....PLDCPNP......EIPFGECCA..IC
+#=GC seq_cons         Ch.psGphYpss-sWpss.........Cp.hCsCps........uplhCcpl...Cs.......hsCsss........s.GECCs..hC
 //
 ```

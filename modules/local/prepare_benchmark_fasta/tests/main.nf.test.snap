@@ -1,0 +1,170 @@
+{
+    "universe_fixture - sampled metadata and db dirs - fasta and registry - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        ".stub:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    "updated_sampled_metadata.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "2": [
+                    "combined_db.faa:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "3": [
+                    "id_registry.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "4": [
+                    "combined_db.sha256:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "5": [
+                    "log.txt:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "6": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "7": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "combined_db_sha256": [
+                    "combined_db.sha256:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "fasta": [
+                    "combined_db.faa:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "fasta_folder": [
+                    [
+                        ".stub:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "log": [
+                    "log.txt:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "metadata": [
+                    "updated_sampled_metadata.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "registry": [
+                    "id_registry.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "versions_biopython": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-07-11T09:04:09.262534908",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.04.4"
+        }
+    },
+    "universe_fixture - sampled metadata and db dirs - fasta and registry": {
+        "content": [
+            {
+                "0": [
+                    [
+                        [
+                            "PTHR00001.faa:md5,93ab5b5eb05d42e698690fdc5ad6b575"
+                        ],
+                        [
+                            "PF00001.faa:md5,f98762fdca8fa301eb187c255a274aca"
+                        ]
+                    ]
+                ],
+                "1": [
+                    "updated_sampled_metadata.csv:md5,5dbf846da52844d041937197fc53400c"
+                ],
+                "2": [
+                    "combined_db.faa:md5,f5f975837ec31b2b2c5bfaa022980c00"
+                ],
+                "3": [
+                    "id_registry.tsv:md5,c66f3fdf78ced4a94a2ac985d64a5924"
+                ],
+                "4": [
+                    "combined_db.sha256:md5,67baae96b4e29b531a0514c5908d64f3"
+                ],
+                "5": [
+                    "log.txt:md5,18bfa999b65bda1d1fa1d99cb97d266f"
+                ],
+                "6": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "python",
+                        "3.12.7"
+                    ]
+                ],
+                "7": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "combined_db_sha256": [
+                    "combined_db.sha256:md5,67baae96b4e29b531a0514c5908d64f3"
+                ],
+                "fasta": [
+                    "combined_db.faa:md5,f5f975837ec31b2b2c5bfaa022980c00"
+                ],
+                "fasta_folder": [
+                    [
+                        [
+                            "PTHR00001.faa:md5,93ab5b5eb05d42e698690fdc5ad6b575"
+                        ],
+                        [
+                            "PF00001.faa:md5,f98762fdca8fa301eb187c255a274aca"
+                        ]
+                    ]
+                ],
+                "log": [
+                    "log.txt:md5,18bfa999b65bda1d1fa1d99cb97d266f"
+                ],
+                "metadata": [
+                    "updated_sampled_metadata.csv:md5,5dbf846da52844d041937197fc53400c"
+                ],
+                "registry": [
+                    "id_registry.tsv:md5,c66f3fdf78ced4a94a2ac985d64a5924"
+                ],
+                "versions_biopython": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "biopython",
+                        "1.84"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "PREPARE_BENCHMARK_FASTA",
+                        "python",
+                        "3.12.7"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-18T15:24:46.184853627",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

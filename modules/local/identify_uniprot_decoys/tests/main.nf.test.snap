@@ -1,0 +1,76 @@
+{
+    "swissprot fixture - one relative of a family": {
+        "content": [
+            {
+                "0": [
+                    "decoys.fasta:md5,440f0af6da77cd8660ae5cd21db70e7d"
+                ],
+                "1": [
+                    "decoy_selection.tsv:md5,4f878e4c746ce5730cbfed3d736df7f7"
+                ],
+                "2": [
+                    [
+                        "IDENTIFY_UNIPROT_DECOYS",
+                        "python",
+                        "3.13.0"
+                    ]
+                ],
+                "decoys": [
+                    "decoys.fasta:md5,440f0af6da77cd8660ae5cd21db70e7d"
+                ],
+                "log": [
+                    "decoy_selection.tsv:md5,4f878e4c746ce5730cbfed3d736df7f7"
+                ],
+                "versions_python": [
+                    [
+                        "IDENTIFY_UNIPROT_DECOYS",
+                        "python",
+                        "3.13.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:39:22.49205805",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "swissprot fixture - one relative of a family - stub": {
+        "content": [
+            {
+                "0": [
+                    "decoys.fasta:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "1": [
+                    "decoy_selection.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "2": [
+                    [
+                        "IDENTIFY_UNIPROT_DECOYS",
+                        "python",
+                        "3.13.0"
+                    ]
+                ],
+                "decoys": [
+                    "decoys.fasta:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "log": [
+                    "decoy_selection.tsv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                ],
+                "versions_python": [
+                    [
+                        "IDENTIFY_UNIPROT_DECOYS",
+                        "python",
+                        "3.13.0"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:39:53.15316142",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

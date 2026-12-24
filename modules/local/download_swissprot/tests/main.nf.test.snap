@@ -1,0 +1,14 @@
+{
+    "no input - remote database - swissprot fasta - stub": {
+        "content": [
+            [
+                "uniprot_sprot.fasta:md5,ce0b6d1241fe9e99fcd15f6a93b82313"
+            ]
+        ],
+        "timestamp": "2026-12-24T17:32:17.634751762",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

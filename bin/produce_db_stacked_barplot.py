@@ -1,48 +1,50 @@
 #!/usr/bin/env python3
+"""Stacked barplot of matched vs unmatched curated families per database layer."""
 
-import pandas as pd
-import matplotlib.pyplot as plt
 import argparse
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
 
 
 def main(input_file, output_file):
-    # Load the data
     df = pd.read_csv(input_file, sep="\t")
-
-    # Define similarity thresholds
     thresholds = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
-    db_layers = ["hamap", "ncbifam", "panther", "pfam"]
 
-    # Count entries ≥ each threshold, grouped by db_layer
+    if df.empty:
+        fig, ax = plt.subplots()
+        ax.set_xlabel("Jaccard similarity score threshold")
+        ax.set_ylabel("Number of produced families that match original families")
+        ax.set_title("Entries by similarity threshold and database")
+        ax.text(0.5, 0.5, "No matches", ha="center", va="center")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        plt.tight_layout()
+        plt.savefig(output_file, dpi=300)
+        plt.close(fig)
+        return
+    else:
+        layers = sorted(df["db_layer"].dropna().unique())
+
     counts = {
         thr: df[df["similarity_score"] >= thr]["db_layer"].value_counts()
         for thr in thresholds
     }
+    plot_df = pd.DataFrame(counts).fillna(0).astype(int).reindex(layers, fill_value=0)
 
-    # Create a DataFrame for plotting
-    plot_df = pd.DataFrame(counts).fillna(0).astype(int)
-    plot_df = plot_df.reindex(db_layers)  # Ensure consistent db_layer order
+    cmap = plt.get_cmap("tab10")
+    colors = [cmap(index % cmap.N) for index, _layer in enumerate(layers)]
 
-    # Plotting
-    colors = {
-        "hamap": "#1f77b4",
-        "ncbifam": "#ff7f0e",
-        "panther": "#2ca02c",
-        "pfam": "#d62728",
-    }
-
-    plot_df.T.plot(kind="bar", stacked=True, color=[colors[db] for db in plot_df.index])
-
-    plt.xlabel("Jaccard similarity score threshold")
-    plt.ylabel("Number of produced families that match original families")
-    plt.title("Entries by similarity threshold and database")
-    plt.xticks(rotation=0)
-    plt.legend(title="DB")
+    ax = plot_df.T.plot(kind="bar", stacked=True, color=colors)
+    ax.set_xlabel("Jaccard similarity score threshold")
+    ax.set_ylabel("Number of produced families that match original families")
+    ax.set_title("Entries by similarity threshold and database")
+    ax.set_xticklabels([str(thr) for thr in thresholds], rotation=0)
+    ax.legend(title="DB")
     plt.tight_layout()
-
-    # Save to PNG
     plt.savefig(output_file, dpi=300)
-    print(f"Plot saved to {output_file}")
+    plt.close(ax.figure)
 
 
 if __name__ == "__main__":
@@ -50,10 +52,14 @@ if __name__ == "__main__":
         description="Generate similarity score barplot by db_layer."
     )
     parser.add_argument(
-        "--input_file", required=True, help="Path to the input TSV file."
+        "--input_files", nargs="+", required=True, help="Jaccard edge list of each run."
     )
+    parser.add_argument("--samples", nargs="+", required=True)
     parser.add_argument(
-        "--output_file", required=True, help="Path to save the output PNG file."
+        "--output_dir", required=True, help="Folder to write one folder per run into."
     )
     args = parser.parse_args()
-    main(args.input_file, args.output_file)
+    for sample, input_file in zip(args.samples, args.input_files, strict=True):
+        output_dir = Path(args.output_dir) / sample
+        output_dir.mkdir(parents=True)
+        main(input_file, output_dir / "stacked_barplot.png")

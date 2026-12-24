@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>benchmark-proteinfamilies: test family builders against curated families</title>
+    <meta
+      name="description"
+      content="An interactive guide to benchmark-proteinfamilies: random universes of curated protein families, and how to score any tool that rebuilds them."
+    />
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="metrics.js"></script>
+    <script defer src="toy.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the content</a>
+    <header class="wrap">
+      <p class="brand">benchmark-proteinfamilies</p>
+      <h1>Can a tool rebuild the protein families that people made by hand?</h1>
+      <p class="lead">
+        Curators have sorted proteins into families for decades. Tools now build families automatically. This Nextflow
+        pipeline hides curated families in a random mix of proteins, lets you run any tool on the mix, and measures how
+        well the families came back.
+      </p>
+      <nav aria-label="On this page">
+        <a href="#idea">The idea</a>
+        <a href="#try">Try it</a>
+        <a href="#pre">PRE: the universe</a>
+        <a href="#post">POST: the scores</a>
+        <a href="#tune">Use A: tune one tool</a>
+        <a href="#compare">Use B: compare tools</a>
+        <a href="#run">Run it</a>
+        <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="main" class="wrap">
+      <noscript><p class="note">The figures on this page need JavaScript. The text does not.</p></noscript>
+
+      <section id="idea" aria-labelledby="idea-h">
+        <h2 id="idea-h">The idea, in five steps</h2>
+        <div class="card story">
+          <div>
+            <svg class="sky" id="story-sky" role="img" aria-labelledby="story-title"></svg>
+          </div>
+          <div class="story-text">
+            <p class="step-no" id="story-no"></p>
+            <h3 id="story-title"></h3>
+            <p id="story-body"></p>
+            <div class="buttons">
+              <button type="button" id="story-back">Back</button>
+              <button type="button" id="story-next" class="primary">Next step</button>
+              <button type="button" id="story-play">Play all</button>
+            </div>
+          </div>
+          <span class="sr" aria-live="polite" id="story-live"></span>
+        </div>
+        <p class="toy">
+          <strong>Toy data.</strong> Every map on this page is a toy, drawn in your browser. Each point is an invented
+          protein, and two points that sit close together are alike. Real proteins do not live on a flat map. The scores
+          are real arithmetic: the page uses the same definitions as the pipeline.
+        </p>
+      </section>
+
+      <section id="try" aria-labelledby="try-h">
+        <h2 id="try-h">Try it: be the family builder</h2>
+        <p>
+          Draw a random universe, then turn the knobs of a toy tool. The shaded clouds are the curated families, the
+          answer that the tool never sees. The lines join the proteins that the tool put in one family.
+        </p>
+        <div class="card lab">
+          <div>
+            <svg
+              class="sky"
+              id="lab-sky"
+              role="img"
+              aria-label="Toy universe with the families that the tool made"
+            ></svg>
+            <ul class="legend" id="sky-legend">
+              <li>
+                <svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="7" class="cloud-key" /></svg>
+                curated family
+              </li>
+              <li>
+                <svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="4.5" class="p-in" /></svg> curated
+                protein, recruited
+              </li>
+              <li>
+                <svg viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="4" class="p-out" /></svg> curated
+                protein, missed
+              </li>
+              <li>
+                <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1 13 7 7 13 1 7Z" class="d-in" /></svg> decoy,
+                recruited by mistake
+              </li>
+              <li>
+                <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2 12 7 7 12 2 7Z" class="d-out" /></svg> decoy,
+                left out
+              </li>
+              <li>
+                <svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 12 6 4 13 7" class="wire" /></svg> family made
+                by the tool
+              </li>
+            </ul>
+          </div>
+          <div>
+            <form id="knobs" class="knobs" onsubmit="return false">
+              <label
+                >Cluster width <output id="o-radius"></output>
+                <input
+                  type="range"
+                  id="k-radius"
+                  min="1.5"
+                  max="9"
+                  step="0.5"
+                  value="4.5"
+                  aria-describedby="h-radius"
+                />
+                <small id="h-radius">How different two proteins may be to start a family together.</small></label
+              >
+              <label
+                >Reach <output id="o-reach"></output>
+                <input type="range" id="k-reach" min="1.5" max="14" step="0.5" value="6" aria-describedby="h-reach" />
+                <small id="h-reach">How far a started family looks for more members.</small></label
+              >
+              <label
+                >Smallest start <output id="o-minSize"></output>
+                <input type="range" id="k-minSize" min="2" max="10" step="1" value="4" aria-describedby="h-minSize" />
+                <small id="h-minSize">Clusters with fewer proteins are dropped.</small></label
+              >
+              <label
+                >Join families <output id="o-join"></output>
+                <input type="range" id="k-join" min="30" max="110" step="10" value="50" aria-describedby="h-join" />
+                <small id="h-join">Join two families that share this much of the smaller one.</small></label
+              >
+            </form>
+            <div class="buttons">
+              <button type="button" id="lab-new" class="primary">Draw a new universe</button>
+              <button type="button" id="lab-reset">Reset knobs</button>
+            </div>
+            <p class="seed" id="lab-seed"></p>
+          </div>
+          <div class="wide">
+            <div id="lab-score"></div>
+            <p class="counts" id="lab-counts" aria-live="polite"></p>
+            <details>
+              <summary>Score of each curated family</summary>
+              <div class="scroll" tabindex="0" role="region" aria-label="Table: score of each curated family">
+                <table id="lab-table"></table>
+              </div>
+            </details>
+          </div>
+        </div>
+        <p>
+          <strong>Things to try.</strong> Set the reach to its maximum: families swallow decoys and their neighbours.
+          Set both the cluster width and the reach low: curated families break into pieces. Then find good knobs and
+          draw a new universe. Are they still good?
+        </p>
+      </section>
+
+      <section id="pre" aria-labelledby="pre-h">
+        <h2 id="pre-h">PRE: build a random universe with a known answer</h2>
+        <p>
+          A test needs an answer key. PRE takes its answer key from
+          <a href="https://www.ebi.ac.uk/interpro/">InterPro</a>, which links the curated families of several databases.
+          By default PRE draws 50 families from each of NCBIFAM, PANTHER and Pfam, each with at least 25 different
+          sequences. HAMAP can be added from a local copy.
+        </p>
+        <div class="two">
+          <div>
+            <h3>Why random?</h3>
+            <p>
+              Any fixed set of families has its own habits. A tool can do well on it by luck, or because its settings
+              were tuned on it. A new draw takes that advantage away. So each PRE run draws new families unless you ask
+              it to repeat an old draw with <code>--seed</code>.
+            </p>
+            <p>
+              Random does not mean hard to compare. All tools that you compare run on the <em>same</em> universe, and
+              POST checks that its files belong together. You then repeat the whole test on other universes.
+            </p>
+            <h3>Decoys</h3>
+            <!-- The only description of how decoys are chosen. Change it here when PRE changes. -->
+            <p id="decoy-text">
+              PRE also adds decoys, 10,000 by default: SwissProt proteins that belong to no family of the universe. PRE
+              searches a random pool of proteins in two ways, sequence against sequence and with a profile of every
+              sampled family, and drops each one that looks related. It also keeps only one protein of any related
+              group, so decoys have next to nothing to form a family with. A tool should leave them all out. A family
+              that takes in decoys reaches too far.
+            </p>
+          </div>
+          <div class="card">
+            <h3 id="tree-h">Draw families that are not relatives</h3>
+            <p>
+              InterPro entries form trees. When PRE draws an entry, it blocks the entries above, below and beside that
+              entry. Press an entry to draw it.
+            </p>
+            <div id="tree" class="tree" role="group" aria-labelledby="tree-h"></div>
+            <p class="status" id="tree-status" aria-live="polite"></p>
+            <div class="buttons">
+              <button type="button" id="tree-random">Draw until none is left</button>
+              <button type="button" id="tree-clear">Clear</button>
+            </div>
+            <p class="small">Toy tree with invented entries. The blocking rule is the one PRE uses.</p>
+          </div>
+        </div>
+
+        <h3>What PRE hands over</h3>
+        <ul class="files">
+          <li>
+            <code>combined_decoy.faa</code>
+            <span>The universe: all proteins, mixed, with neutral names. Give this to your tool.</span>
+          </li>
+          <li><code>id_registry.tsv</code> <span>The answer key: where every protein came from.</span></li>
+          <li>
+            <code>universe.sha256</code>
+            <span>A fingerprint of the universe, so files of two universes are not mixed up.</span>
+          </li>
+          <li>
+            <code>families/sampled/</code> <span>The curated families themselves, which POST compares against.</span>
+          </li>
+        </ul>
+        <figure id="metromap">
+          <picture>
+            <source media="(prefers-color-scheme: dark)" srcset="images/metromap_dark.svg" />
+            <img
+              src="images/metromap_light.svg"
+              alt="Metro map of the pipeline: PRE builds the universe, you run a tool outside the pipeline, and POST scores the result."
+            />
+          </picture>
+          <figcaption>The steps of the pipeline.</figcaption>
+        </figure>
+      </section>
+
+      <section id="post" aria-labelledby="post-h">
+        <h2 id="post-h">POST: what is measured, and why one number is not enough</h2>
+        <p>
+          You give POST one row per tool run. It compares each family from the tool with each curated family, protein by
+          protein. The small figures below use the same functions as the toy above. Each row of dots is the same set of
+          proteins.
+        </p>
+
+        <div class="grid">
+          <article class="card" id="fig-match">
+            <h3>How good is one match?</h3>
+            <p>
+              <b>Precision</b>: how much of the tool's family is right. <b>Recall</b>: how much of the curated family
+              came back. <b>F1</b> is high only if both are high.
+            </p>
+            <div class="mini" id="match-dots"></div>
+            <label
+              >Curated members found <output id="o-shared"></output
+              ><input type="range" id="k-shared" min="0" max="12" value="9"
+            /></label>
+            <label
+              >Wrong members added <output id="o-extra"></output
+              ><input type="range" id="k-extra" min="0" max="8" value="3"
+            /></label>
+            <div class="nums" id="match-nums" aria-live="polite"></div>
+          </article>
+
+          <article class="card" id="fig-split">
+            <h3>Split or merge? Jaccard cannot tell</h3>
+            <p>
+              <b>Jaccard</b> is the shared proteins divided by all proteins of both families. It gives the same value to
+              two opposite errors.
+            </p>
+            <label
+              >Number of pieces <output id="o-pieces"></output
+              ><input type="range" id="k-pieces" min="1" max="4" value="3"
+            /></label>
+            <div class="mini" id="split-dots"></div>
+            <div class="scroll" tabindex="0" role="region" aria-label="Table: split against merge">
+              <table id="split-table" aria-live="polite"></table>
+            </div>
+            <p class="small">
+              POST counts splits and merges apart. A piece counts only if it shares at least 3 proteins, makes up at
+              least a tenth, and adds a protein that no other piece has.
+            </p>
+          </article>
+
+          <article class="card" id="fig-db">
+            <h3>Two databases, one protein family</h3>
+            <p>
+              Databases describe the same proteins in their own way. Here a Pfam and a PANTHER family share 6 of their 9
+              members, and the tool made one family that covers both.
+            </p>
+            <div class="mini" id="db-dots"></div>
+            <fieldset>
+              <legend>Count merges</legend>
+              <label class="radio"
+                ><input type="radio" name="layer" value="in" checked /> inside each database (POST)</label
+              >
+              <label class="radio"><input type="radio" name="layer" value="all" /> across all databases</label>
+            </fieldset>
+            <p class="status" id="db-status" aria-live="polite"></p>
+          </article>
+
+          <article class="card span" id="fig-copies">
+            <h3>Copies hide from F1</h3>
+            <div class="ids">
+              <div>
+                <p>
+                  F1 looks only at the best family for each curated one. A tool that writes the same family many times
+                  loses nothing there. So POST also reports how much its families overlap.
+                </p>
+                <label
+                  >Families written by the tool <output id="o-copies"></output
+                  ><input type="range" id="k-copies" min="1" max="4" value="3"
+                /></label>
+              </div>
+              <div>
+                <div class="mini" id="copies-dots"></div>
+                <div class="nums" id="copies-nums" aria-live="polite"></div>
+              </div>
+            </div>
+          </article>
+
+          <article class="card span" id="fig-ids">
+            <h3>Names are looked up, not guessed</h3>
+            <p>
+              Many tools change protein names. They add the start and end of the piece they used. If names are then
+              compared as plain text, such a protein silently counts as missing and the tool looks worse than it is. PRE
+              therefore writes down each identity in the registry, and POST looks it up.
+            </p>
+            <div class="ids">
+              <div>
+                <p class="small">In the registry (invented rows)</p>
+                <div class="scroll" tabindex="0" role="region" aria-label="Table: toy registry">
+                  <table id="ids-registry"></table>
+                </div>
+              </div>
+              <div>
+                <fieldset id="ids-pick"><legend>The tool writes this name</legend></fieldset>
+                <div class="scroll" tabindex="0" role="region" aria-label="Table: how each method reads the name">
+                  <table id="ids-table" aria-live="polite"></table>
+                </div>
+              </div>
+            </div>
+            <p class="small">POST stops with an error if more than 5% of the names cannot be found.</p>
+          </article>
+        </div>
+
+        <h3>What the report holds</h3>
+        <div class="scroll" tabindex="0" role="region" aria-label="Table: outputs of POST">
+          <table class="plain">
+            <thead>
+              <tr>
+                <th scope="col">Question</th>
+                <th scope="col">What you get</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Were the names understood?</th>
+                <td>
+                  Share of names not found or not clear. Read this first: if it is not close to zero, no other number
+                  means anything.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">How good are the matches?</th>
+                <td>
+                  Precision, recall, F1 and Jaccard for each pair of families that share a protein, with box plots of F1
+                  and Jaccard for each run.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">How many families came back?</th>
+                <td>
+                  Families matched at Jaccard 0.5 or more, per database, with a stacked bar plot at stricter cut-offs.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">How many proteins came back?</th>
+                <td>
+                  Recovered curated proteins per database, with a stacked bar plot. If you give the tool's own input
+                  file, also the proteins it lost before it began.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">What went wrong?</th>
+                <td>
+                  Counts of splits, merges, lost families and families with no curated partner, plus overlap between the
+                  tool's families.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Did it reach too far?</th>
+                <td>
+                  Share of decoys among the recruited proteins, and how many tool families mix decoys with curated
+                  proteins.
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">What did it cost?</th>
+                <td>CPU hours and wall time, if you give the Nextflow trace of the run.</td>
+              </tr>
+              <tr>
+                <th scope="row">Is one run really better?</th>
+                <td>
+                  Every two runs compared family by family: the mean difference in F1 with a 95% interval, and how many
+                  families got better or worse (<code>paired_comparison.csv</code>).
+                </td>
+              </tr>
+              <tr>
+                <th scope="row">Which run did best?</th>
+                <td>
+                  One table of all runs, <code>benchmark_comparison.csv</code>, and a MultiQC page. The ranking uses an
+                  <strong>exploratory</strong> score.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">
+          <strong>The combined score is exploratory.</strong> It is the plain average of five parts: mean best F1,
+          family coverage, sequence coverage, freedom from decoys, and freedom from splits and merges. Equal weights are
+          a choice, not a finding. POST prints every part next to the score, so you can weigh them yourself.
+        </p>
+      </section>
+
+      <section id="tune" aria-labelledby="tune-h">
+        <h2 id="tune-h">Use A: a loop that tunes itself</h2>
+        <p>
+          The goal is to find the best parameters for <strong>your own tool</strong>, and then to fix them for your real
+          data. Which ones bring back what curators made? You can let a loop find out: run the tool, read the score,
+          pick the next parameters near the best so far, and repeat.
+        </p>
+        <ol class="loop" aria-label="The loop">
+          <li><b>1. Pick parameters</b><span>your script or agent</span></li>
+          <li><b>2. Run your tool with them</b><span>you, outside the pipeline</span></li>
+          <li><b>3. Score</b><span>POST</span></li>
+          <li><b>4. Read the table</b><span>your script or agent, then back to step 1</span></li>
+        </ol>
+        <p>When the score stops improving, the loop ends. Keep the best parameters and use them for every real run.</p>
+        <p>
+          <strong>The pipeline does not run this loop.</strong> It supplies the universe and the scores. Something
+          outside drives it: a script, a workflow or an AI agent. The
+          <a href="https://academic.oup.com/gigascience/article/doi/10.1093/gigascience/giag009/8435307" class="paper"
+            >nf-core/proteinfamilies paper</a
+          >
+          (Karatzas et al., GigaScience 2026) compared parameter settings in a similar way, on one set of 200 curated
+          families.
+        </p>
+        <p>
+          There is a trap. If the loop sees only one universe, it learns that universe, lucky accidents included. Watch
+          the same search twice: once on one universe, once on the average of four. Then both winners sit an exam on
+          eight universes that they have never seen.
+        </p>
+        <p>
+          The maps below show the two parameters of the toy tool. <strong>Cluster width</strong> is how different two
+          proteins may be to start a family together: in a real tool, a lower identity or coverage cutoff of the first
+          clustering is a larger width. <strong>Reach</strong> is how far a started family looks for more members: a
+          looser E-value cutoff of the profile search is a longer reach. Each dot is one choice of both, colored by its
+          score. Your tool has its own parameters, often more than two.
+        </p>
+        <div class="card">
+          <div class="buttons">
+            <button type="button" id="tune-run" class="primary">Run the search</button>
+            <button type="button" id="tune-skip">Skip to the end</button>
+            <button type="button" id="tune-new">New universes</button>
+          </div>
+          <div class="maps">
+            <figure>
+              <figcaption id="map1-h">Tuned on 1 universe</figcaption>
+              <svg id="map1" viewBox="0 0 360 262" role="img" aria-labelledby="map1-h"></svg>
+              <p class="status" id="map1-s"></p>
+            </figure>
+            <figure>
+              <figcaption id="map4-h">Tuned on 4 universes</figcaption>
+              <svg id="map4" viewBox="0 0 360 262" role="img" aria-labelledby="map4-h"></svg>
+              <p class="status" id="map4-s"></p>
+            </figure>
+          </div>
+          <p class="ramp">
+            <span>score 0.75 or less</span><i></i><span>0.94 or more</span>
+            <span class="small">Dashed box: where this round looks. Ring: best so far.</span>
+          </p>
+          <h3>The exam: eight fresh universes</h3>
+          <svg
+            id="exam"
+            class="strip"
+            viewBox="0 0 360 132"
+            role="img"
+            aria-label="Scores on fresh universes. The same numbers are in the text below."
+          ></svg>
+          <p class="status" id="exam-text" aria-live="polite"></p>
+          <details>
+            <summary>All numbers of both searches</summary>
+            <div class="scroll" tabindex="0" role="region" aria-label="Tables: exam scores and trials">
+              <table id="exam-table"></table>
+              <table id="trial-table"></table>
+            </div>
+          </details>
+          <p>One experiment can still go either way. Repeat it to see what usually happens.</p>
+          <div class="buttons">
+            <button type="button" id="tune-repeat">Repeat the whole experiment 12 times</button>
+          </div>
+          <p class="status" id="repeat-text" aria-live="polite"></p>
+        </div>
+        <p>
+          In this toy, four universes find settings that are only a little better. The larger gain is an honest score:
+          the search promises much less that it cannot keep. So tune on several universes, and report the score from
+          universes that the search never touched. For a real run, that means several PRE runs, with some set aside for
+          the exam.
+        </p>
+      </section>
+
+      <section id="compare" aria-labelledby="compare-h">
+        <h2 id="compare-h">Use B: compare tools on the same universe</h2>
+        <p>
+          POST does not care how families were made. Any tool that writes one alignment per family can take part: a
+          pipeline, a clustering program, or two versions of your own. Here are three toy tools on one universe. Each
+          fails in its own way.
+        </p>
+        <div class="card">
+          <div class="buttons"><button type="button" id="cmp-new" class="primary">Draw a new universe</button></div>
+          <div class="three" id="cmp-skies"></div>
+          <div class="scroll" tabindex="0" role="region" aria-label="Table: scores of the three toy tools">
+            <table id="cmp-table"></table>
+          </div>
+          <fieldset class="weights" id="cmp-weights">
+            <legend>What matters to you? Set the weight of each part (0 to 3)</legend>
+          </fieldset>
+          <p class="status" id="cmp-text" aria-live="polite"></p>
+          <h3>The same tools on 12 random universes</h3>
+          <svg
+            id="cmp-strip"
+            class="strip"
+            viewBox="0 0 360 172"
+            role="img"
+            aria-label="Score of each toy tool on 12 universes. The same numbers are in the text below."
+          ></svg>
+          <p class="status" id="cmp-strip-text" aria-live="polite"></p>
+          <details>
+            <summary>All 12 scores of each tool</summary>
+            <div class="scroll" tabindex="0" role="region" aria-label="Table: scores on 12 universes">
+              <table id="cmp-strip-table"></table>
+            </div>
+          </details>
+        </div>
+        <p>
+          One universe can crown the wrong tool. Several universes show how much of a lead is real and how much is luck
+          of the draw. The toy tools stand for no real software.
+        </p>
+      </section>
+
+      <section id="run" aria-labelledby="run-h">
+        <h2 id="run-h">Run it on real proteins</h2>
+        <ol class="run">
+          <li>
+            <h3>PRE draws a universe</h3>
+            <pre tabindex="0"><code>nextflow run vagkaratzas/benchmark-proteinfamilies \
+  --workflow_mode pre --outdir universe_1 -profile singularity</code></pre>
+            <p>
+              You need Nextflow 24.04.2 or later. Databases that you do not supply are downloaded. This page describes
+              version 2: until it is released, add <code>-r dev</code> to both commands.
+            </p>
+          </li>
+          <li>
+            <h3>You run your tools</h3>
+            <p>
+              Run each tool, or each setting, on <code>universe_1/pre/combined_decoy.faa</code>. This step is yours: the
+              pipeline does not start the tools.
+            </p>
+          </li>
+          <li>
+            <h3>POST scores them side by side</h3>
+            <p>
+              Write one row per run. Give the <strong>full</strong> alignment of each family, not the seed alignment.
+            </p>
+            <pre tabindex="0"><code>sample,tool,msa_dir,clustering_tsv,input_fasta,trace
+default,my_tool,/path/to/default/msas,,/path/to/default/input.faa,
+strict,my_tool,/path/to/strict/msas,,/path/to/strict/input.faa,
+other,other_tool,/path/to/other/msas,,,</code></pre>
+            <pre tabindex="0"><code>nextflow run vagkaratzas/benchmark-proteinfamilies \
+  --workflow_mode post --outdir scores_1 -profile singularity \
+  --post_samplesheet runs.csv \
+  --pre_id_registry universe_1/pre/id_registry.tsv \
+  --pre_universe_fasta universe_1/pre/combined_decoy.faa \
+  --pre_universe_sha256 universe_1/pre/universe.sha256 \
+  --pre_sampled_metadata universe_1/pre/families/sampled/updated_sampled_metadata.csv \
+  --pre_sampled_fasta_dir universe_1/pre/families/sampled/sampled_fasta</code></pre>
+          </li>
+        </ol>
+        <h3>Before you trust a number</h3>
+        <ul>
+          <li>
+            Keep the files of one universe together. Names such as <code>bm0000001</code> occur in every universe, so a
+            mix-up can give a believable but wrong score. Fill in <code>input_fasta</code>: it is the only check that
+            the tool used this universe.
+          </li>
+          <li>
+            Curated families are a strong reference, not the full truth. A tool may find a real family that no curator
+            has described.
+          </li>
+          <li>A tool that replaces all names cannot be scored without a table that maps them back.</li>
+          <li>
+            Two cut-offs both sound like "match". A family counts as matched at Jaccard 0.5. The cut-off for splits and
+            merges is 0.1.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="wrap">
+      <p>
+        <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies#readme">Full instructions</a> ·
+        <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies/blob/main/CHANGELOG.md">Changes</a> ·
+        <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies/issues">Report a problem</a> ·
+        <a href="https://academic.oup.com/gigascience/article/doi/10.1093/gigascience/giag009/8435307">Paper</a> ·
+        <a href="https://nf-co.re/proteinfamilies">nf-core/proteinfamilies</a>
+      </p>
+      <p class="small">
+        No number on this page comes from a real benchmark run. The page loads nothing from other sites and stores
+        nothing.
+      </p>
+    </footer>
+  </body>
+</html>

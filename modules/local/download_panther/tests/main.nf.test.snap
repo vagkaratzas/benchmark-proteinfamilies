@@ -1,0 +1,16 @@
+{
+    "no input - remote database - panther family fasta - stub": {
+        "content": [
+            [
+                [
+                    "PTHR00001.fasta:md5,7a36274e92393119ad1361880a255ebe"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T17:31:42.405793321",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

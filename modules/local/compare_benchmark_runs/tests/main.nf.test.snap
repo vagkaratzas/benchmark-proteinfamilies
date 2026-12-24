@@ -1,0 +1,181 @@
+{
+    "universe_fixture - per run scorecards - ranked cross run comparison": {
+        "content": [
+            [
+                [
+                    {
+                        "id": "comparison",
+                        "tool": "comparison"
+                    },
+                    "benchmark_comparison.csv:md5,810d28ca711a3a391a6f46df1d0ad4a2"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "comparison",
+                        "tool": "comparison"
+                    },
+                    "paired_comparison.csv:md5,8884eb33ddc1c32f0db1000a0947261e"
+                ]
+            ],
+            [
+                [
+                    {
+                        "id": "comparison",
+                        "tool": "comparison"
+                    },
+                    "benchmark_comparison_mqc.csv:md5,10d3682d6131fadf6054c1069a8a45f6"
+                ]
+            ]
+        ],
+        "timestamp": "2026-12-24T18:29:14.748266483",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    },
+    "universe_fixture - per run scorecards - ranked cross run comparison - stub": {
+        "content": [
+            {
+                "0": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "benchmark_comparison.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "1": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "paired_comparison.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "2": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "benchmark_comparison_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "3": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "f1_jaccard_distribution_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "4": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "db_layer_coverage_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "5": [
+                    [
+                        "COMPARE_BENCHMARK_RUNS",
+                        "python",
+                        "3.13.3"
+                    ]
+                ],
+                "6": [
+                    [
+                        "COMPARE_BENCHMARK_RUNS",
+                        "matplotlib",
+                        "3.10.3"
+                    ]
+                ],
+                "7": [
+                    [
+                        "COMPARE_BENCHMARK_RUNS",
+                        "pandas",
+                        "2.2.3"
+                    ]
+                ],
+                "comparison": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "benchmark_comparison.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "mqc_csv": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "benchmark_comparison_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "mqc_db_plot": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "db_layer_coverage_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "mqc_f1_plot": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "f1_jaccard_distribution_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "paired": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "paired_comparison.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "versions_matplotlib": [
+                    [
+                        "COMPARE_BENCHMARK_RUNS",
+                        "matplotlib",
+                        "3.10.3"
+                    ]
+                ],
+                "versions_pandas": [
+                    [
+                        "COMPARE_BENCHMARK_RUNS",
+                        "pandas",
+                        "2.2.3"
+                    ]
+                ],
+                "versions_python": [
+                    [
+                        "COMPARE_BENCHMARK_RUNS",
+                        "python",
+                        "3.13.3"
+                    ]
+                ]
+            }
+        ],
+        "timestamp": "2026-12-24T18:29:22.365069068",
+        "meta": {
+            "nf-test": "0.9.5",
+            "nextflow": "26.10.7"
+        }
+    }
+}

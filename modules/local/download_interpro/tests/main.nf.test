@@ -1,0 +1,44 @@
+nextflow_process {
+
+    name "Test Process DOWNLOAD_INTERPRO"
+    script "../main.nf"
+    process "DOWNLOAD_INTERPRO"
+
+    // Stub only: the script block downloads a remote reference database.
+    // Running it for real would fetch tens of GB on every test run.
+
+    test("no input - remote database - interpro hierarchy and mapping - stub") {
+
+        options "-stub"
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert snapshot(process.out.get("hierarchy"), process.out.get("mapping")).match() }
+            )
+        }
+
+    }
+
+    // Real run: both links are file:// fixtures, so nothing leaves the machine.
+    test("interpro - both fixture links - real download") {
+
+        when {
+            def dir = "file://" + projectDir + "/assets/fixtures/pre"
+            params {
+                interpro_hierarchy_latest_link = dir + "/ParentChildTreeFile.txt"
+                interpro_mapping_latest_link = dir + "/interpro.xml.gz"
+            }
+        }
+
+        then {
+            assertAll(
+                { assert process.success },
+                { assert new File(process.out.hierarchy[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } },
+                { assert new File(process.out.mapping[0].toString()).with { it.isDirectory() ? it.list().length > 0 : it.length() > 0 } }
+            )
+        }
+
+    }
+
+}
