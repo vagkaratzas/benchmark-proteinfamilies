@@ -120,6 +120,9 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Changed
 
+- `min_membership` counts the different sequences of a family, as extraction keeps them. It counted
+  repeats too, so 708 of 7,231 NCBIFAM families passed the default of 25 with fewer. The same `--seed`
+  now samples other families.
 - Faster PRE preparation with the same result: about 3x from the first download to the sampled
   families.
 - POST is tool-agnostic: `db_layer`s derived from the data instead of a hardcoded

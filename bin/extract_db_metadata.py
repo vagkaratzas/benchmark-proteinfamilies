@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Count family membership in one curated database, emitting `id<TAB>num_proteins`.
+"""Count the different sequences of each family in one database, emitting `id<TAB>num_proteins`.
 
 One script serves all four databases; `--db_type` selects the rules. The counts drive the
 `min_membership` filter, so a miscount silently changes which families are eligible for sampling.
+Extraction keeps one record per ungapped sequence, so repeats do not count here either.
 """
 
 import argparse
@@ -37,8 +38,8 @@ DB_RULES = {
 }
 
 
-def count_stockholm_records(text):
-    lengths = {}
+def stockholm_sequences(text):
+    parts = {}
     ended = False
     if text.count("# STOCKHOLM 1.0\n") > 1:
         raise ValueError("More than one alignment")
@@ -53,20 +54,29 @@ def count_stockholm_records(text):
             if ended or not sequence:
                 raise ValueError(f"Not a sequence line: {line}")
             # An interleaved alignment repeats the names in every block.
-            lengths[name] = lengths.get(name, 0) + len(sequence.strip())
+            parts.setdefault(name, []).append(sequence.strip())
     # Extraction refuses such a file, so its family must not be sampled.
-    if len(set(lengths.values())) != 1:
+    sequences = ["".join(blocks) for blocks in parts.values()]
+    if len(set(map(len, sequences))) != 1:
         raise ValueError("No sequences, different lengths or a repeated identifier")
-    return len(lengths)
+    return sequences
+
+
+def ungap(sequence):
+    """As prepare_benchmark_fasta.py, which drops repeats by this value."""
+    return "".join(sequence.replace("-", "").replace(".", "").upper().split())
 
 
 def count_sequences(path):
     text = Path(path).read_text().lstrip()
     if text.startswith("# STOCKHOLM"):
-        return count_stockholm_records(text)
-    if text.startswith(">"):
-        return 1 + text.count("\n>")
-    raise ValueError(f"Unrecognized format in file: {path}")
+        sequences = stockholm_sequences(text)
+    elif text.startswith(">"):
+        records = text.split("\n>")
+        sequences = ["".join(record.split("\n")[1:]) for record in records]
+    else:
+        raise ValueError(f"Unrecognized format in file: {path}")
+    return len({ungap(sequence) for sequence in sequences})
 
 
 def family_files(input_folder, db_type):

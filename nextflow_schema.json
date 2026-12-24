@@ -170,7 +170,7 @@
                 },
                 "min_membership": {
                     "type": ["integer", "string"],
-                    "description": "Minimum InterPro family membership count retained for PRE sampling. Must be greater than zero.",
+                    "description": "Minimum number of different sequences, compared without gaps, that a family needs to be sampled by PRE. Must be greater than zero.",
                     "default": 25,
                     "minimum": 1,
                     "pattern": "^-?\\d+$",
