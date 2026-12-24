@@ -44,16 +44,6 @@ output:
       - python --version 2>&1 | sed 's/Python //g':
           type: eval
           description: The expression to obtain the version of the tool
-  versions_biopython:
-    - - ${task.process}:
-          type: string
-          description: The process the versions were collected from
-      - biopython:
-          type: string
-          description: The tool name
-      - python -c "import importlib.metadata; print(importlib.metadata.version('biopython'))":
-          type: eval
-          description: The expression to obtain the version of the tool
 topics:
   versions:
     - - ${task.process}:
@@ -63,15 +53,6 @@ topics:
           type: string
           description: The tool name
       - python --version 2>&1 | sed 's/Python //g':
-          type: eval
-          description: The expression to obtain the version of the tool
-    - - ${task.process}:
-          type: string
-          description: The process the versions were collected from
-      - biopython:
-          type: string
-          description: The tool name
-      - python -c "import importlib.metadata; print(importlib.metadata.version('biopython'))":
           type: eval
           description: The expression to obtain the version of the tool
 authors:

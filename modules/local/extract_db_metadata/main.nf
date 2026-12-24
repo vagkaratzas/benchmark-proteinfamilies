@@ -4,8 +4,8 @@ process EXTRACT_DB_METADATA {
 
     conda "${moduleDir}/environment.yml"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
-        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/eb/eb3700531c7ec639f59f084ab64c05e881d654dcf829db163539f2f0b095e09d/data' :
-        'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
+        'https://community-cr-prod.seqera.io/docker/registry/v2/blobs/sha256/31/313e1c18a344323886cf97a151ab66d81c1a146fb129558cb9382b69a72d5532/data' :
+        'community.wave.seqera.io/library/python:b1b4b1f458c605bb' }"
 
     input:
     tuple val(meta), path(alignments)
@@ -14,7 +14,6 @@ process EXTRACT_DB_METADATA {
     tuple val(meta), path("*_metadata.tsv"), emit: metadata
 
     tuple val("${task.process}"), val('python'), eval("python --version 2>&1 | sed 's/Python //g'"), emit: versions_python, topic: versions
-    tuple val("${task.process}"), val('biopython'), eval("python -c \"import importlib.metadata; print(importlib.metadata.version('biopython'))\""), emit: versions_biopython, topic: versions
 
     when:
     task.ext.when == null || task.ext.when

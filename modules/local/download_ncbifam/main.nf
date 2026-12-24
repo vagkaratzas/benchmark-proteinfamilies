@@ -24,7 +24,7 @@ process DOWNLOAD_NCBIFAM {
     tar -xzkf hmm_PGAP.SEED.tgz -C extract
     # The move below flattens the archive: a second file of the same name would replace the first.
     find extract -type f -name '*.SEED' | awk -F/ '\$NF in seen { print "Two files named " \$NF ": " seen[\$NF] " and " \$0 > "/dev/stderr"; bad = 1 } { seen[\$NF] = \$0 } END { exit bad }'
-    find extract -type f -name '*.SEED' -exec mv {} ncbifam/ \\;
+    find extract -type f -name '*.SEED' -exec mv -t ncbifam/ {} +
     rm -rf extract hmm_PGAP.SEED.tgz
     find ncbifam -type f -name '*.SEED' -print -quit | grep -q .
     """

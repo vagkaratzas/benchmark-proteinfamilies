@@ -9,8 +9,6 @@ import argparse
 import os
 from pathlib import Path
 
-from Bio import AlignIO
-
 
 # Each database names its family after the file, but not by the same rule.
 #
@@ -39,39 +37,36 @@ DB_RULES = {
 }
 
 
-def sniff_alignment_format(path):
-    with Path(path).open() as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            if line.startswith("# STOCKHOLM"):
-                return "stockholm"
-            if line.startswith(">"):
-                return "fasta"
-            break
-    raise ValueError(f"Unrecognized format in file: {path}")
-
-
-def count_fasta_records(path):
-    count = 0
-    with Path(path).open() as handle:
-        for line in handle:
-            if line.startswith(">"):
-                count += 1
-    return count
-
-
-def count_stockholm_records(path):
-    alignment = AlignIO.read(path, "stockholm")
-    return len(alignment)
+def count_stockholm_records(text):
+    lengths = {}
+    ended = False
+    if text.count("# STOCKHOLM 1.0\n") > 1:
+        raise ValueError("More than one alignment")
+    for line in text.split("\n"):
+        if not line or line[0] == "#":
+            continue
+        line = line.strip()
+        if line == "//":
+            ended = True
+        elif line:
+            name, _, sequence = line.partition(" ")
+            if ended or not sequence:
+                raise ValueError(f"Not a sequence line: {line}")
+            # An interleaved alignment repeats the names in every block.
+            lengths[name] = lengths.get(name, 0) + len(sequence.strip())
+    # Extraction refuses such a file, so its family must not be sampled.
+    if len(set(lengths.values())) != 1:
+        raise ValueError("No sequences, different lengths or a repeated identifier")
+    return len(lengths)
 
 
 def count_sequences(path):
-    alignment_format = sniff_alignment_format(path)
-    if alignment_format == "stockholm":
-        return count_stockholm_records(path)
-    return count_fasta_records(path)
+    text = Path(path).read_text().lstrip()
+    if text.startswith("# STOCKHOLM"):
+        return count_stockholm_records(text)
+    if text.startswith(">"):
+        return 1 + text.count("\n>")
+    raise ValueError(f"Unrecognized format in file: {path}")
 
 
 def family_files(input_folder, db_type):
@@ -102,7 +97,7 @@ def write_metadata(input_folder, output_file, db_type):
         for family_id, file_path in files.items():
             try:
                 out.write(f"{family_id}\t{count_sequences(file_path)}\n")
-            except Exception as exc:
+            except ValueError as exc:
                 print(f"Skipping {file_path.name}: {exc}")
 
 

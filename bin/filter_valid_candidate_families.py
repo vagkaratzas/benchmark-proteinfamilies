@@ -7,6 +7,7 @@ of those would produce a curated family with no sequences, which scores as a fam
 """
 
 import argparse
+import csv
 from pathlib import Path
 import pandas as pd
 
@@ -48,7 +49,8 @@ def main(interpro_path, metadata_paths, output_path):
     metadata = load_metadata_files(metadata_paths)
 
     # Load InterPro TSV
-    interpro = pd.read_csv(interpro_path, sep="\t", dtype=str)
+    # Plain TSV: a name that starts with a quote would otherwise swallow the rows after it.
+    interpro = pd.read_csv(interpro_path, sep="\t", dtype=str, quoting=csv.QUOTE_NONE)
 
     # Filter and update
     valid_rows = []

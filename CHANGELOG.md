@@ -120,6 +120,8 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 
 ### Changed
 
+- Faster PRE preparation with the same result: about 3x from the first download to the sampled
+  families.
 - POST is tool-agnostic: `db_layer`s derived from the data instead of a hardcoded
   `["pfam","panther","ncbifam","hamap"]`, and alignment format sniffed from the first non-blank line
   instead of the extension.
@@ -176,6 +178,9 @@ parent_id, source_type, db_layer, family, coords, ungapped_len, seq_sha1`, under
 - Two records whose cleaned ids collide (`A.B/1-40` and `A_B/1-40`), among families, among decoys,
   or a decoy against a family, kept the first sequence and dropped the other silently; now they
   share one id only if their sequences are equal, and PRE fails otherwise, naming both.
+- An InterPro name starting with a double quote could swallow the candidate rows after it.
+- A database file that could not be read was skipped as malformed, which silently shrank the pool of
+  families; PRE now stops.
 - A family key matching two alignment files (`NF000001.1.SEED` and `NF000001.2.SEED`) was counted
   twice, with the membership filter keeping the last count, and extraction read either file; PRE
   now fails naming both.

@@ -12,21 +12,28 @@ import re
 from pathlib import Path
 
 
-ACCESSION_RE = re.compile(r"^#=GF\s+AC\b(.*)")
+ACCESSION_RE = re.compile(r"\n#=GF[ \t]+AC\b(.*)")
 PFAM_ACCESSION_RE = re.compile(r"PF\d{5,}(\.\d+)?")
+END = b"\n//\n"
+CHUNK_BYTES = 1 << 24
 
 
-def open_text(path):
+def open_binary(path):
     if str(path).endswith(".gz"):
-        return gzip.open(path, "rt", encoding="utf-8")
-    return Path(path).open(encoding="utf-8")
+        return gzip.open(path)
+    return Path(path).open("rb")
 
 
-def flush_entry(lines, accession, output_dir, written):
-    if not lines:
-        return 0
-    if accession is None:
+def write_entry(entry, output_dir, written):
+    text = "\n" + entry.decode("utf-8")
+    accessions = [value.strip() for value in ACCESSION_RE.findall(text)]
+    if not accessions:
         raise ValueError("Pfam seed entry is missing a #=GF AC accession line")
+    if len(accessions) > 1:
+        raise ValueError(
+            f"Pfam seed entry has two accessions: {accessions[0]} and {accessions[1]}"
+        )
+    accession = accessions[0]
     # The accession becomes a file name.
     if not PFAM_ACCESSION_RE.fullmatch(accession):
         raise ValueError(f"Not a Pfam accession: {accession!r}")
@@ -37,37 +44,23 @@ def flush_entry(lines, accession, output_dir, written):
             f"{written[family]} and {accession}"
         )
     written[family] = accession
-    output_path = output_dir / f"{family}.sto"
-    output_path.write_text("".join(lines), encoding="utf-8")
-    return 1
+    (output_dir / f"{family}.sto").write_bytes(entry)
 
 
 def split_seed(input_path, output_dir):
     output_dir.mkdir(parents=True, exist_ok=True)
-    lines = []
-    accession = None
     written = {}
-    count = 0
+    rest = b""
 
-    with open_text(input_path) as handle:
-        for line in handle:
-            lines.append(line)
-            match = ACCESSION_RE.match(line)
-            if match:
-                value = match.group(1).strip()
-                if accession is not None:
-                    raise ValueError(
-                        f"Pfam seed entry has two accessions: {accession} and {value}"
-                    )
-                accession = value
-            if line.strip() == "//":
-                count += flush_entry(lines, accession, output_dir, written)
-                lines = []
-                accession = None
+    with open_binary(input_path) as handle:
+        while chunk := handle.read(CHUNK_BYTES):
+            *entries, rest = (rest + chunk).split(END)
+            for entry in entries:
+                write_entry(entry + END, output_dir, written)
 
-    if lines:
-        count += flush_entry(lines, accession, output_dir, written)
-    return count
+    if rest.strip():
+        write_entry(rest, output_dir, written)
+    return len(written)
 
 
 def parse_args():

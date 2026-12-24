@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
@@ -27,6 +28,17 @@ class SplitPfamSeedTest(unittest.TestCase):
     def test_one_file_per_family(self):
         names = self.split(entry("PF00001.1", 2), entry("PF00002", 2))
         self.assertEqual(names, ["PF00001.sto", "PF00002.sto"])
+
+    def test_entries_cut_by_a_read_are_written_whole(self):
+        entries = [entry("PF00001.1", 2), entry("PF00002.1", 3)]
+        with tempfile.TemporaryDirectory() as tmpdir:
+            seed = Path(tmpdir) / "Pfam-A.seed"
+            seed.write_text("".join(entries))
+            for size in range(1, 9):
+                with mock.patch.object(split_pfam_seed, "CHUNK_BYTES", size):
+                    split_pfam_seed.split_seed(seed, Path(tmpdir) / "pfam")
+                files = sorted((Path(tmpdir) / "pfam").iterdir())
+                self.assertEqual([path.read_text() for path in files], entries)
 
     def test_two_versions_of_one_family_fail_naming_both(self):
         # The second holds one record: it would have replaced the first and its count.
