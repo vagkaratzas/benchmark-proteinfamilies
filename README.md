@@ -7,6 +7,9 @@ match the quality of manual curation?_
 **[Interactive guide](https://vagkaratzas.github.io/benchmark-proteinfamilies/)**: why the universes are
 random, what POST measures, how to tune one tool in a loop and how to compare several.
 
+**[Results for nf-core/proteinfamilies](#results-nf-coreproteinfamilies)**: which algorithm and settings were tested, on how
+many universes, and what they support.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/metromap_dark.svg">
   <img alt="Metro map: PRE builds the benchmark universe, you run your own family tool on it, POST scores and compares the runs" src="docs/images/metromap_light.svg" width="900">
@@ -272,7 +275,6 @@ and no downstream number means anything.
 - A tool that fully renames sequences (hash IDs, integer reindexing) cannot be resolved against the
   registry. `unmapped_fraction` goes to 1.0 and the run fails loudly, by design; such a tool needs a
   per-tool mapping file.
-- The three arms have run on one full universe only, which is not enough to rank them.
 - POST reopens the PRE files and `input_fasta` after it has checked them. Never rerun PRE into a folder
   that a POST run is reading.
 
@@ -296,6 +298,102 @@ NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB
 > **These remote URLs have not been fetched in a run.** The download modules are exercised end to end
 > against local fixture archives; on 2026-12-18 a header request to each link, with redirects limited
 > to https, answered 200, except HAMAP (404, no replacement).
+
+## Results: nf-core/proteinfamilies
+
+What the benchmark says about [nf-core/proteinfamilies](https://nf-co.re/proteinfamilies), and which of its
+defaults rest on it. Measured in December 2026 on the development version of 3.1.0
+([`248eaef`](https://github.com/nf-core/proteinfamilies/commit/248eaef), mgnifam 5.0.0) and seven
+universes from this pipeline (2.0.0). Each universe has 150 curated families (50 each from NCBIFAM, PANTHER and
+Pfam) and 10,000 SwissProt decoys, about 29,000 to 33,000 sequences in all.
+
+**In short**
+
+- `--family_generation_algorithm iterative` rebuilds curated families better than `standard` in all seven universes:
+  mean best F1 0.977 against 0.917.
+- Its families overlap more: 20 to 23% of its sequences sit in two or more families, against 2 to 5%. It also uses
+  about 2.2 times the CPU time.
+- `--family_similarity_min_model_coverage 0.8` is as accurate as 0.9, within the noise, and leaves less overlap.
+- `--linclust-version 1` and Linclust2 (MMseqs2's own default) score the same.
+
+### What was tested
+
+| Setting                                                             | Values                            | Universes |
+| ------------------------------------------------------------------- | --------------------------------- | --------- |
+| `--family_generation_algorithm`                                     | `standard`, `iterative`           | 1 to 7    |
+| `--family_similarity_min_model_coverage` (merging), both algorithms | 0.9, 0.85, 0.8, 0.7, 0.5          | 1 to 7    |
+| MMseqs2 clustering, `standard` only                                 | `--linclust-version 1`, Linclust2 | 1 to 3    |
+
+Every run also had `--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal`; the rest were defaults.
+No other parameter was tested, so this says nothing about the other defaults.
+
+### Scores over all seven universes (1,050 curated families)
+
+|                                                 | `standard`, 0.9 | `standard`, 0.8 | `iterative`, 0.9 | `iterative`, 0.8 |
+| ----------------------------------------------- | --------------- | --------------- | ---------------- | ---------------- |
+| Mean best F1, a missed family counting 0        | 0.917           | 0.920           | 0.977            | 0.977            |
+| Mean best F1: NCBIFAM                           | 0.976           | 0.971           | 0.969            | 0.968            |
+| Mean best F1: PANTHER                           | 0.844           | 0.851           | 0.986            | 0.986            |
+| Mean best F1: Pfam                              | 0.931           | 0.937           | 0.978            | 0.979            |
+| Curated families found                          | 1,046           | 1,044           | 1,047            | 1,047            |
+| Curated sequences recovered                     | 89.2%           | 88.3%           | 99.5%            | 99.5%            |
+| Sequences in two or more families               | 5.4%            | 2.3%            | 22.9%            | 20.4%            |
+| Pairs of families that share half their members | 19              | 10              | 436              | 327              |
+| Decoy rows in families with curated sequences   | 5               | 6               | 75               | 74               |
+| Final families                                  | 1,600           | 1,434           | 1,332            | 1,273            |
+
+Paired difference in best F1 per curated family, with a 95% bootstrap interval:
+
+| Comparison                                | Mean difference | 95% interval     |
+| ----------------------------------------- | --------------- | ---------------- |
+| `iterative` minus `standard`, both at 0.9 | +0.060          | +0.050 to +0.070 |
+| `iterative` minus `standard`, both at 0.8 | +0.058          | +0.048 to +0.067 |
+| 0.8 minus 0.9, `standard`                 | +0.003          | -0.001 to +0.006 |
+| 0.8 minus 0.9, `iterative`                | 0.000           | -0.001 to +0.001 |
+
+- The gain of `iterative` comes from large, diverse families, which `standard` splits: +0.13 on PANTHER and +0.04 on
+  Pfam at 0.8. On NCBIFAM the two are equal within the noise.
+- Where two curated families are close relatives, `iterative` tends to join them. If close subfamilies must stay
+  apart, `standard` is the safer choice.
+- Linclust2 minus `--linclust-version 1`, `standard`, universes 1 to 3: -0.001 (-0.008 to +0.006).
+- CPU time was compared on universes 1 to 3, where the runs had the machine to themselves: 14.2 hours for `iterative`,
+  6.5 for `standard`.
+
+### How the merge threshold was chosen
+
+Universes 1 to 3 picked the candidates: 0.9, 0.8, 0.7 and 0.5 were run, and 0.7 and 0.5 were dropped because each
+missed at least one more curated family than 0.8 in both algorithms. Universes 4 to 7 then decided between 0.9, 0.85 and 0.8. The rule was written down before
+0.85 was run, but after 0.9 and 0.8 had been scored on universes 4 to 6: the highest F1, averaged over both algorithms;
+values within 0.001 of each other count as equal, and then the lower overlap wins.
+
+| Universes 4 to 7 (600 curated families) | 0.9    | 0.85   | **0.8** | 0.7    | 0.5    |
+| --------------------------------------- | ------ | ------ | ------- | ------ | ------ |
+| `standard`: mean best F1                | 0.9166 | 0.9165 | 0.9180  | 0.9200 | 0.9177 |
+| `iterative`: mean best F1               | 0.9795 | 0.9791 | 0.9792  | 0.9783 | 0.9784 |
+| **Average of the two**                  | 0.9481 | 0.9478 | 0.9486  | 0.9492 | 0.9481 |
+| `standard`: families found              | 599    | 598    | 598     | 597    | 596    |
+| `iterative`: families found             | 599    | 599    | 599     | 599    | 599    |
+| `standard`: sequences in 2+ families    | 5.8%   | 2.6%   | 1.7%    | 1.2%   | 0.7%   |
+| `iterative`: sequences in 2+ families   | 23.5%  | 22.0%  | 21.5%   | 16.4%  | 8.9%   |
+
+So 0.8 won on overlap, not on accuracy: all five averages lie within 0.0014 of each other. Its price in `standard` is
+one more missed family than at 0.9 in universes 4 to 7, two in all seven. Going down to 0.7 is a real alternative when
+overlap matters most: it scores the same within the noise and overlaps less, but over all seven universes it misses two
+more families than 0.8 in `standard` and one more in `iterative`, and it scores lower on NCBIFAM, whose families are
+often close subfamilies.
+
+### Limits
+
+- No universe is held out for the threshold any more: universes 4 to 7 took part in the choice. The comparison of the
+  two algorithms does not depend on it, since `iterative` leads by about the same margin at 0.9, the old default.
+- The universes hold single regions cut out by the databases, not whole proteins, and at most 33,000 sequences. Whole
+  multi-domain proteins and millions of sequences may behave differently.
+- F1 takes the best generated family for each curated one, so overlapping families cost nothing in it. Read the
+  overlap rows next to it.
+- The intervals cover the choice of families, not a rerun of the pipeline.
+
+Universes 1 to 7 come from PRE with `--seed` 20261219, 20261226, 20261227, 20261228, 20261229, 20261230 and 20261231,
+on Pfam 37.2, PANTHER 20.0, and the NCBIFAM, SwissProt and InterPro files of 19 December 2026.
 
 ## Example file formats
 
