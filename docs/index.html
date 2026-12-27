@@ -31,6 +31,7 @@
         <a href="#post">POST: the scores</a>
         <a href="#tune">Use A: tune one tool</a>
         <a href="#compare">Use B: compare tools</a>
+        <a href="#results">Real results</a>
         <a href="#run">Run it</a>
         <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies">GitHub</a>
       </nav>
@@ -547,6 +548,96 @@
         </p>
       </section>
 
+      <section id="results" aria-labelledby="results-h">
+        <h2 id="results-h">Real results: nf-core/proteinfamilies</h2>
+        <p>
+          <a href="https://nf-co.re/proteinfamilies">nf-core/proteinfamilies</a> can build families in two ways:
+          <code>standard</code>, one pass per family, and <code>iterative</code>, which refines each family in up to
+          three rounds. In December 2026 both ran on seven random universes, with 1,050 curated families in all.
+        </p>
+        <div class="card">
+          <h3>Which algorithm, and which merge threshold?</h3>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Table: scores of nf-core/proteinfamilies on seven universes"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Algorithm</th>
+                  <th scope="col">Merge threshold</th>
+                  <th scope="col">Mean best F1</th>
+                  <th scope="col">Curated families found</th>
+                  <th scope="col">Sequences in two or more families</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.9</td>
+                  <td>0.917</td>
+                  <td>1,046</td>
+                  <td>5.4%</td>
+                </tr>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.8</td>
+                  <td>0.920</td>
+                  <td>1,044</td>
+                  <td>2.3%</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.9</td>
+                  <td>0.977</td>
+                  <td>1,047</td>
+                  <td>22.9%</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.977</td>
+                  <td>1,047</td>
+                  <td>20.4%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small">
+            The merge threshold is <code>--family_similarity_min_model_coverage</code>. A missed family counts as 0 in
+            the mean F1.
+          </p>
+        </div>
+        <ul>
+          <li>
+            <strong><code>iterative</code> rebuilds families better,</strong> in every one of the seven universes:
+            +0.058 in mean F1 at 0.8 (95% interval 0.048 to 0.067). Most of the gain is on large, diverse families.
+          </li>
+          <li>
+            <strong>Its price is overlap and time.</strong> One sequence in five sits in two or more families, and it
+            uses about 2.2 times the CPU time. F1 does not see overlap, so read both columns.
+          </li>
+          <li>
+            <strong>Merging at 0.8 is as accurate as at 0.9</strong> and leaves less overlap. In
+            <code>standard</code> it misses two more of the 1,050 families.
+          </li>
+          <li>
+            <strong>Two versions of the clustering step score the same</strong> (<code>--linclust-version 1</code> and
+            Linclust2; <code>standard</code>, three universes).
+          </li>
+        </ul>
+        <p>
+          Universes 1 to 3 picked the candidate thresholds and universes 4 to 7 decided between them, so none is left to
+          test the final value on. The proteins are single regions cut out by the databases, not whole proteins.
+          <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies#results-nf-coreproteinfamilies"
+            >All settings, scores per database, intervals and limits</a
+          >
+          are in the README.
+        </p>
+      </section>
+
       <section id="run" aria-labelledby="run-h">
         <h2 id="run-h">Run it on real proteins</h2>
         <ol class="run">
@@ -554,9 +645,7 @@
             <h3>PRE draws a universe</h3>
             <pre tabindex="0"><code>nextflow run vagkaratzas/benchmark-proteinfamilies \
   --workflow_mode pre --outdir universe_1 -profile singularity</code></pre>
-            <p>
-              You need Nextflow 24.04.2 or later. Databases that you do not supply are downloaded.
-            </p>
+            <p>You need Nextflow 24.04.2 or later. Databases that you do not supply are downloaded.</p>
           </li>
           <li>
             <h3>You run your tools</h3>
@@ -613,8 +702,8 @@ other,other_tool,/path/to/other/msas,,,</code></pre>
         <a href="https://nf-co.re/proteinfamilies">nf-core/proteinfamilies</a>
       </p>
       <p class="small">
-        No number on this page comes from a real benchmark run. The page loads nothing from other sites and stores
-        nothing.
+        Only the numbers in <a href="#results">Real results</a> come from real benchmark runs. The page loads nothing
+        from other sites and stores nothing.
       </p>
     </footer>
   </body>
