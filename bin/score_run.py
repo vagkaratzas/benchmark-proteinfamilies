@@ -11,6 +11,7 @@ import gc
 import sys
 from pathlib import Path
 
+import analyze_missed_families
 import analyze_recruited_decoys
 import analyze_splits_merges
 import calculate_db_family_coverage
@@ -27,6 +28,7 @@ import prepare_run
 FOLDERS = (
     "db_coverage",
     "family_metrics",
+    "missed_families",
     "reproducibility_stats",
     "runtime",
     "scorecard",
@@ -57,6 +59,8 @@ def parse_args():
     parser.add_argument("--trace")
     parser.add_argument("--families_before")
     parser.add_argument("--merged_families")
+    parser.add_argument("--initial_clustering")
+    parser.add_argument("--min_cluster_size")
     return parser.parse_args()
 
 
@@ -105,6 +109,8 @@ def main():
         input_fasta=args.input_fasta,
         families_before=args.families_before,
         merged_families=args.merged_families,
+        initial_clustering=args.initial_clustering,
+        min_cluster_size=args.min_cluster_size,
     )
     before = {"members_before": "members_before.tsv" if args.families_before else None}
     for folder in FOLDERS:
@@ -178,6 +184,17 @@ def main():
         original_overlap_file="split_merge/original_overlap_baseline.tsv",
         mqc_csv="split_merge/split_merge_summary_mqc.csv",
     )
+    call(
+        analyze_missed_families,
+        run,
+        members,
+        before,
+        originals,
+        starting_clusters="starting_clusters.tsv" if args.initial_clustering else None,
+        match_threshold=args.match_threshold,
+        output="missed_families/missed_families.tsv",
+        summary_output="missed_families/missed_families_summary.tsv",
+    )
     merging_summary = None
     if args.families_before:
         Path("merging").mkdir()
@@ -201,6 +218,7 @@ def main():
         weights=args.scorecard_weights,
         family_metrics="family_metrics/family_metrics.tsv",
         split_merge_summary="split_merge/split_merge_summary.tsv",
+        missed_summary="missed_families/missed_families_summary.tsv",
         merging_summary=merging_summary,
         output_file="scorecard/scorecard.tsv",
         mqc_csv="scorecard/scorecard_mqc.csv",

@@ -10,7 +10,7 @@ nextflow_process {
             process {
                 """
                 def fixtures = params.fixture_dir + "/universe"
-                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], [], [], '' ]
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], [], [], [], '', '' ]
                 input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
                 input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
                 input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
@@ -43,7 +43,7 @@ nextflow_process {
             process {
                 """
                 def fixtures = params.fixture_dir + "/universe"
-                input[0] = [ [ id:'clean', tool:'tool_clean' ], [], file(fixtures + "/archives/tool_clean_wrapped.tgz", checkIfExists: true), [], [], [], [], [], '' ]
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], [], file(fixtures + "/archives/tool_clean_wrapped.tgz", checkIfExists: true), [], [], [], [], [], [], '', '' ]
                 input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
                 input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
                 input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
@@ -70,7 +70,7 @@ nextflow_process {
 
     }
 
-    test("universe_fixture - with every optional file - scores, investigation and merging") {
+    test("universe_fixture - with every optional file - scores, investigation, merging and reasons") {
 
         when {
             process {
@@ -85,6 +85,8 @@ nextflow_process {
                     file(params.fixture_dir + "/trace/trace_resumed.txt", checkIfExists: true),
                     file(fixtures + "/before_merging", checkIfExists: true),
                     file(fixtures + "/merged_families.tsv", checkIfExists: true),
+                    file(fixtures + "/initial_clustering.tsv", checkIfExists: true),
+                    2,
                     ''
                 ]
                 input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
@@ -119,7 +121,7 @@ nextflow_process {
             process {
                 """
                 def fixtures = params.fixture_dir + "/universe"
-                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], [], [], '' ]
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], [], [], [], '', '' ]
                 input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
                 input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
                 input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)
@@ -154,7 +156,7 @@ nextflow_process {
             process {
                 """
                 def fixtures = params.fixture_dir + "/universe"
-                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], [], [], '' ]
+                input[0] = [ [ id:'clean', tool:'tool_clean' ], file(fixtures + "/tool_clean", checkIfExists: true), [], [], [], [], [], [], [], '', '' ]
                 input[1] = file(fixtures + "/sampled_fasta", checkIfExists: true)
                 input[2] = file(fixtures + "/sampled_metadata.csv", checkIfExists: true)
                 input[3] = file(fixtures + "/id_registry.tsv", checkIfExists: true)

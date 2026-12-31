@@ -28,6 +28,7 @@ from post_common import (
     write_members,
     write_originals,
     write_rejected,
+    write_starting_clusters,
 )
 
 
@@ -49,6 +50,17 @@ def parse_args():
     )
     parser.add_argument(
         "--merged_families", default=None, help="Optional table of merges."
+    )
+    parser.add_argument(
+        "--initial_clustering",
+        default=None,
+        help="Optional clusters the families started from: representative and member, by tab.",
+    )
+    parser.add_argument(
+        "--min_cluster_size",
+        type=int,
+        default=None,
+        help="Smallest initial cluster the tool built a family from.",
     )
     parser.add_argument("--original_base_dir", required=True)
     parser.add_argument("--metadata", required=True)
@@ -178,6 +190,32 @@ def prepare_before(args, registry, input_ids):
         )
 
 
+def prepare_clusters(args, registry, input_ids):
+    """Write `starting_clusters.tsv`: the initial clusters large enough to start a family."""
+    source = "initial_clustering: "
+    resolutions = write_starting_clusters(
+        "starting_clusters.tsv",
+        args.initial_clustering,
+        args.min_cluster_size,
+        registry,
+    )
+    if not resolutions:
+        raise SystemExit(f"{source}no clusters in the table")
+    statuses = [resolution.status for resolution in resolutions.values()]
+    gate_ids(
+        args,
+        statuses.count("unmapped") / len(statuses),
+        statuses.count("ambiguous") / len(statuses),
+        source,
+    )
+    members = {resolution.universe_id for resolution in resolutions.values()} - {None}
+    if input_ids is not None and members - input_ids:
+        raise SystemExit(
+            f"{source}{len(members - input_ids)} members are not in input_fasta: "
+            f"{examples(members - input_ids)}"
+        )
+
+
 def main():
     args = parse_args()
     verify_universe_checksum(args.pre_universe_fasta, args.pre_universe_sha256)
@@ -223,6 +261,8 @@ def main():
         )
     if args.families_before:
         prepare_before(args, registry, input_ids)
+    if args.initial_clustering:
+        prepare_clusters(args, registry, input_ids)
     write_originals(
         "originals.tsv", args.original_base_dir, args.metadata, registry, input_ids
     )

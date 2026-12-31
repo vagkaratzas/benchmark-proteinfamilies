@@ -138,7 +138,8 @@ nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input itera
 `--linclust-version 1`; check it against that pipeline's `conf/modules.config` on every release.
 Run the commands from a clone of this repository, or give the config files by full path.
 
-`--save_intermediates` keeps the families from before merging, which POST needs to count what merging lost.
+`--save_intermediates` keeps the families from before merging, which POST needs to count what merging lost
+and to say why a curated family was missed.
 
 The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamilies samplesheet row:
 
@@ -150,6 +151,8 @@ The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamil
 | `clustering_tsv`          | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
 | `families_before_merging` | `<outdir>/intermediates/fasta/hmmsearch_filtered_recruited/<id>` for `standard`, `<outdir>/intermediates/fasta/mgnifam_family_members/<id>` for `iterative`               |
 | `merged_families`         | `<outdir>/families/<id>/<id>_merged_families.tsv`; written only if a merge produced a family, otherwise leave empty                                                       |
+| `initial_clustering`      | `<outdir>/clustering/<id>/<id>.tsv`                                                                                                                                       |
+| `min_cluster_size`        | the run's `--clustering_min_cluster_size`, 3 above                                                                                                                        |
 
 Each attempt of a run resumed with `-resume` writes its own trace file, and the last one lists the
 tasks of earlier attempts as `CACHED`, which are not counted. For such an arm, put the rows of all its
@@ -164,9 +167,9 @@ During the `post` `workflow_mode`, generated full-family MSAs are compared with 
 POST is samplesheet-driven:
 
 ```
-sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families
-standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt,/path/to/standard_lv1/intermediates/fasta/hmmsearch_filtered_recruited/use_case,/path/to/standard_lv1/families/use_case/use_case_merged_families.tsv
-other_tool,mgnifams,/path/to/full_msa,,,,,
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families,initial_clustering,min_cluster_size
+standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt,/path/to/standard_lv1/intermediates/fasta/hmmsearch_filtered_recruited/use_case,/path/to/standard_lv1/families/use_case/use_case_merged_families.tsv,/path/to/standard_lv1/clustering/use_case/use_case.tsv,3
+other_tool,mgnifams,/path/to/full_msa,,,,,,,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
@@ -202,6 +205,12 @@ named as their files). POST then counts what each source family kept. Both must 
 `msa_dir`. A table with a header only says that nothing merged; without a table those cells stay empty, not zero.
 proteinfamilies `iterative` puts the families it rebuilt after a merge into the same folder, as
 `<merged_family>_<n>`: POST leaves them out by the table, so always give it when the run wrote one.
+
+`initial_clustering` and `min_cluster_size` are optional and go together: the clusters the tool built its
+families from, as two columns separated by a tab, representative and member (MMseqs2's own table, with or
+without whole headers in quotes), and the size from which it used a cluster. This is not `clustering_tsv`,
+which holds the final families. With them and `families_before_merging`, POST gives each missed curated family
+a reason. A tool that never merges or removes families can give its `msa_dir` as `families_before_merging`.
 
 `sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
 digit. The full paths in the samplesheet must not contain any of `$ * ? [ ] { } \`.
@@ -246,6 +255,7 @@ post/<sample>/split_merge/             split_merge_summary.tsv, original_overlap
 post/<sample>/scorecard/               scorecard.tsv
 post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt, curated_sequences.tsv
 post/<sample>/merging/                 merging_summary.tsv, source_families.tsv (with families_before_merging)
+post/<sample>/missed_families/         missed_families.tsv, missed_families_summary.tsv
 post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
                                        paired_comparison.csv     (every two runs, family by family)
@@ -265,6 +275,24 @@ pipeline_info/                         software_versions.yml
     This needs no curated families.
   - `source_families.tsv`: one row per source family, with its size before merging, its members in the merged
     family, and its members in any final family.
+- `missed_families.tsv`: one row per curated family that no final family matches, that is, whose best Jaccard is
+  below `match_threshold`. Stricter than `family_coverage`, which needs one shared sequence only. Each row has the
+  number of sequences, the best Jaccard, the final families that hold a part of it (one sequence or more), the
+  sequences found, and one `reason`, the first that fits:
+
+  | reason                | meaning                                                                     | needs                                              |
+  | --------------------- | --------------------------------------------------------------------------- | -------------------------------------------------- |
+  | `lost_during_merging` | a family matched it before merging and redundancy removal                   | `families_before_merging`                          |
+  | `no_starting_cluster` | no initial cluster of `min_cluster_size` or more holds any of its sequences | `families_before_merging` and `initial_clustering` |
+  | `split`               | several final families hold a part of it                                    | the same                                           |
+  | `partly_matched`      | one final family holds a part of it                                         | the same                                           |
+  | `cluster_no_family`   | its sequences were in a starting cluster, but are in no final family        | the same                                           |
+  | `unknown`             | the samplesheet row does not give the files that would tell                 |                                                    |
+
+  `missed_families_summary.tsv` counts them per `db_layer` and for `all`; the counts for `all` are also in
+  `scorecard.tsv`, `benchmark_comparison.csv` and the MultiQC report (`n_missed_*`). A reason that could not be
+  checked has an empty count, not zero. None of it enters the composite.
+
 - `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`. Two columns measure how far the generated families repeat each other: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and `multi_family_fraction` (share of the recruited sequences, decoys included, that sit in two or more families). Both are also in `benchmark_comparison.csv`; neither enters the composite.
 - `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the

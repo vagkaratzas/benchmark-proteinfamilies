@@ -259,6 +259,7 @@ ORIGINAL_FIELDS = [
     "ungapped_len",
     "in_input_fasta",
 ]
+CLUSTER_FIELDS = ["cluster", "universe_id"]
 # The one row of an MSA file without records, which still counts as a (memberless) family.
 NO_RECORDS = "no_records"
 
@@ -328,6 +329,42 @@ def write_originals(path, sampled_fasta_dir, metadata, registry, input_ids=None)
         if not members:
             rows.append({"db_layer": db_layer, "family": family})
     _write_table(path, ORIGINAL_FIELDS, rows)
+
+
+def write_starting_clusters(path, clustering, min_cluster_size, registry):
+    """Write the sequences of the initial clusters of the minimum size or more, one per row.
+
+    Reads MMseqs2's two columns, representative and member. Whole FASTA headers in quotes, as
+    `createtsv --full-header` writes them, count by their first word. The size is the number of
+    distinct names, resolved or not. Returns one resolution per name of the table.
+    """
+    clusters = {}
+    with open_text(clustering) as handle:
+        for number, line in enumerate(handle, 1):
+            if not line.strip():
+                continue
+            fields = [field.strip().strip('"').split() for field in line.split("\t")]
+            if len(fields) != 2 or not all(fields):
+                raise SystemExit(
+                    f"initial_clustering line {number} needs two columns, separated by a tab"
+                )
+            clusters.setdefault(fields[0][0], set()).add(fields[1][0])
+    resolutions = {
+        name: resolve(name, registry) for name in set().union(*clusters.values())
+    }
+    rows = [
+        {"cluster": cluster, "universe_id": uid}
+        for cluster, names in clusters.items()
+        if len(names) >= min_cluster_size
+        for uid in sorted({resolutions[name].universe_id for name in names} - {None})
+    ]
+    _write_table(path, CLUSTER_FIELDS, rows)
+    return resolutions
+
+
+def read_starting_clusters(path):
+    """The sequences in any initial cluster of the minimum size."""
+    return {row["universe_id"] for row in _read_table(path)}
 
 
 def _write_table(path, fieldnames, rows):

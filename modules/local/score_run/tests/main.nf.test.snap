@@ -13,14 +13,16 @@
                         "sequence_coverage.txt:md5,d18bd50b92762d016e3410e5b42935bc",
                         "family_metrics.tsv:md5,bf079c8954698848629ce8a415f22644",
                         "family_metrics_mqc.csv:md5,9dc2236037f98ef0965ab6cc53c5c01f",
+                        "missed_families.tsv:md5,6d075c53362a3f9f5746adee87a02e66",
+                        "missed_families_summary.tsv:md5,0fcd288749d5a5b3df6fc247d5a04f5e",
                         "ambiguous.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
                         "decoy_stats.csv:md5,048794957a2793d1d4b02aa06d31ca9b",
                         "jaccard_qc.tsv:md5,c654d5e049bb7d723bd25d1732518da9",
                         "jaccard_similarities.csv:md5,1077a56c83711555ce919085ab41ad9e",
                         "unmapped.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
                         "runtime.tsv:md5,214ac7502ced9ea9c74202cafcb8d155",
-                        "scorecard.tsv:md5,d3ac2ef2de20bfe508544b882e7e4b71",
-                        "scorecard_mqc.csv:md5,af66bb8c28478901d58e7fa4aab9c588",
+                        "scorecard.tsv:md5,635e1b746b585213c2fb2145754806b4",
+                        "scorecard_mqc.csv:md5,f38494031e1166a5a1d3df0f1a725ac4",
                         "sequence_decoy_counts.txt:md5,5b8ad4ff3d1580789ac788acc43de4b9",
                         "sequence_original_counts.txt:md5,5c1db42ce40da083882dfeae62fa74e9",
                         "sequence_summary.txt:md5,485387eae876ce7035eaa3ca9da30376",
@@ -46,7 +48,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-31T15:21:39.729951978",
+        "timestamp": "2026-12-31T15:26:16.797174236",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
@@ -66,14 +68,16 @@
                         "sequence_coverage.txt:md5,d18bd50b92762d016e3410e5b42935bc",
                         "family_metrics.tsv:md5,bf079c8954698848629ce8a415f22644",
                         "family_metrics_mqc.csv:md5,9dc2236037f98ef0965ab6cc53c5c01f",
+                        "missed_families.tsv:md5,6d075c53362a3f9f5746adee87a02e66",
+                        "missed_families_summary.tsv:md5,0fcd288749d5a5b3df6fc247d5a04f5e",
                         "ambiguous.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
                         "decoy_stats.csv:md5,048794957a2793d1d4b02aa06d31ca9b",
                         "jaccard_qc.tsv:md5,c654d5e049bb7d723bd25d1732518da9",
                         "jaccard_similarities.csv:md5,1077a56c83711555ce919085ab41ad9e",
                         "unmapped.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
                         "runtime.tsv:md5,214ac7502ced9ea9c74202cafcb8d155",
-                        "scorecard.tsv:md5,d3ac2ef2de20bfe508544b882e7e4b71",
-                        "scorecard_mqc.csv:md5,af66bb8c28478901d58e7fa4aab9c588",
+                        "scorecard.tsv:md5,635e1b746b585213c2fb2145754806b4",
+                        "scorecard_mqc.csv:md5,f38494031e1166a5a1d3df0f1a725ac4",
                         "sequence_decoy_counts.txt:md5,5b8ad4ff3d1580789ac788acc43de4b9",
                         "sequence_original_counts.txt:md5,5c1db42ce40da083882dfeae62fa74e9",
                         "sequence_summary.txt:md5,485387eae876ce7035eaa3ca9da30376",
@@ -99,13 +103,13 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-31T15:21:43.931963791",
+        "timestamp": "2026-12-31T15:26:24.01011471",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
         }
     },
-    "universe_fixture - with every optional file - scores, investigation and merging": {
+    "universe_fixture - with every optional file - scores, investigation, merging and reasons": {
         "content": [
             [
                 [
@@ -124,14 +128,16 @@
                         "metadata.tsv:md5,55b844842e317d33f65bfcb8e3a59e4e",
                         "merging_summary.tsv:md5,c7d42a55c9f4af4c556f055a4f93a6e2",
                         "source_families.tsv:md5,585da5594c18eb93f8981c4a38a68f87",
+                        "missed_families.tsv:md5,8e9850bf5fc30c45bf0a59ca1e48baeb",
+                        "missed_families_summary.tsv:md5,1858825593a49e93ea5cd356da12ad13",
                         "ambiguous.tsv:md5,02a9338de05cf407127eb9dc7536059a",
                         "decoy_stats.csv:md5,160d1c75416f4d94e43cb5f15f673d10",
                         "jaccard_qc.tsv:md5,62aaa20a2afacdad088406e4b7740c9f",
                         "jaccard_similarities.csv:md5,87c6583fdcbc0ffb1f6a01104dc63011",
                         "unmapped.tsv:md5,80112e98d0795721009ad5b4f48bec7b",
                         "runtime.tsv:md5,52cbd33f13473c005cd1c0881c642cb1",
-                        "scorecard.tsv:md5,1e87c6c76c9ede7e10475ba65d8b6376",
-                        "scorecard_mqc.csv:md5,2c61b877ebd97658e501cd9d7395d39d",
+                        "scorecard.tsv:md5,879fc5b78c2463a2a52e819a93c6e340",
+                        "scorecard_mqc.csv:md5,cdef6d101058cd27d0e18b9855eacbb5",
                         "sequence_decoy_counts.txt:md5,55762244e917439dd031023d78ebe34a",
                         "sequence_original_counts.txt:md5,a7769a15e6be62eb564b2c17849a0a43",
                         "sequence_summary.txt:md5,be92a053ce3569aec134b1baa6f1ca11",
@@ -157,7 +163,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-31T15:21:48.017886266",
+        "timestamp": "2026-12-31T15:26:31.392310287",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
@@ -177,6 +183,8 @@
                         "sequence_coverage.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "family_metrics.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "family_metrics_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "missed_families.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
+                        "missed_families_summary.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "ambiguous.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "decoy_stats.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "jaccard_qc.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
@@ -210,7 +218,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-31T15:17:47.217147073",
+        "timestamp": "2026-12-31T15:26:46.193195974",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"

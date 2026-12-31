@@ -202,11 +202,11 @@ and `pipeline_completion`.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 29 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+- `bin/` — 30 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 22 Python test files (108 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 23 Python test files (112 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -282,7 +282,7 @@ never conflate them.
 ## POST samplesheet
 
 ```
-sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families,initial_clustering,min_cluster_size
 ```
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
@@ -308,6 +308,10 @@ removed redundant ones, and its table of merges. `prepare_run.py` puts them thro
 families given by mistake. A family that the table says a merge built (`<merged_family>` or
 `<merged_family>_<n>`) is left out: proteinfamilies `iterative` publishes those in the same folder.
 `calculate_merge_retention.py` writes `merging/`.
+
+`initial_clustering` and `min_cluster_size` are optional and go together: the clusters the families started from,
+not the final families of `clustering_tsv`. `prepare_run.py` writes those of the minimum size or more to
+`starting_clusters.tsv`, after the same id gates. Names have no sequence there, so an ambiguous one stays ambiguous.
 
 `hmm_dir` and `generated_fasta_dir` were deliberately removed: nothing consumed the former, and the
 latter was redundant with `msa_dir` and silently broken (it filtered on `.fasta.gz` while both
@@ -335,6 +339,11 @@ into five from one that merges five into one. Therefore:
 - **Merging**: curated sequences before and after merging, and what each source family of a merge kept in any
   final family. Reported beside the composite, not in it. Checked against a separate script on a real run
   (universe 1, `standard`, merging at 0.8 and 0.9): the same totals and the same row for all 316 source families.
+- **Missed families**: one reason per curated family whose best Jaccard is below `match_threshold`, in a fixed
+  order (`analyze_missed_families.py`), `unknown` rather than a guess when a file is not given. The first four
+  come from the proteinfamilies paper (doi:10.1093/gigascience/giag009) and a release review;
+  `cluster_no_family` covers what they leave open. Not in the composite. On universe 1, `standard`, all 28 missed
+  families of two runs got the same reason as from a separate script.
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
 

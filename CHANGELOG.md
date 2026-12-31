@@ -16,6 +16,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   families that end up in no final family, and the source families that keep fewer than half of their members.
   In `scorecard.tsv`, `benchmark_comparison.csv`, the MultiQC report, `sequence_coverage.txt` (per database)
   and `merging/source_families.tsv` (per source family). Cells stay empty for rows without these columns.
+- POST gives each curated family that a run missed (best Jaccard below `match_threshold`) one reason: lost during
+  merging, no starting cluster, split, partly matched, or in a cluster but in no family. One row per family in
+  `missed_families/missed_families.tsv`, counts per database beside it, totals in `benchmark_comparison.csv` and the
+  MultiQC report. It needs `families_before_merging` and the new optional samplesheet columns `initial_clustering`
+  and `min_cluster_size`; without them the reason is `unknown`.
 
 ## v2.0.0 - 2026-12-24
 

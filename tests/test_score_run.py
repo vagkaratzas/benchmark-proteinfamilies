@@ -261,6 +261,37 @@ class ScoreRunTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("families_before_merging: unmapped_fraction 0.75", result.stderr)
 
+    def test_initial_clusters_of_the_minimum_size_start_a_family(self):
+        self.write_families(self.msas, {"f": ["Q9X1J3/1-250"]})
+        self.write_families(self.before, {"f": ["Q9X1J3/1-250"]})
+        clustering = self.tmp / "clusters.tsv"
+        # Quoted whole headers, as MMseqs2 writes them; PF99998's cluster has two members, one twice.
+        clustering.write_text(
+            '"711279214"\t"711279214"\n"711279214"\t"1446399400 a description"\n'
+            '"711279214"\t"1446399400 a description"\n"Q9X1J3"\t"Q9X1J3"\n'
+        )
+        args = ("--families_before", self.before, "--initial_clustering", clustering)
+        for size, reason in ((2, "cluster_no_family"), (3, "no_starting_cluster")):
+            with self.subTest(size):
+                result, out = self.score(*args, "--min_cluster_size", str(size))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                missed = read_table(out / "missed_families" / "missed_families.tsv")
+                reasons = {row["family"]: row["reason"] for row in missed}
+                self.assertEqual(reasons["PF99998"], reason)
+                scorecard = read_table(out / "scorecard" / "scorecard.tsv")[0]
+                self.assertEqual(scorecard["n_missed_families"], str(len(missed)))
+                self.assertEqual(scorecard["n_missed_unknown"], "0")
+        for text, message in (
+            ("711279214 1446399400\n", "initial_clustering line 1 needs two columns"),
+            ("nope\tnada\n", "initial_clustering: unmapped_fraction 1.0"),
+            ("", "initial_clustering: no clusters"),
+        ):
+            with self.subTest(message):
+                clustering.write_text(text)
+                result, _out = self.score(*args, "--min_cluster_size", "3")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+
 
 class ScorecardWeightsTest(unittest.TestCase):
     def test_weights_that_leave_the_composite_scale_are_rejected(self):
