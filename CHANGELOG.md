@@ -11,6 +11,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   runs, the curated sequences found by both, only by one, the difference in `sequence_coverage`, and the
   curated families where a run holds fewer than half of what the other found. F1 alone can rise while
   sequences drop out of every family. `post/<sample>/db_coverage/curated_sequences.tsv` lists the sequences.
+- Optional POST samplesheet columns `families_before_merging` and `merged_families`: POST reports the curated
+  sequences found before merging and redundancy removal next to those found after, the sequences of merged
+  families that end up in no final family, and the source families that keep fewer than half of their members.
+  In `scorecard.tsv`, `benchmark_comparison.csv`, the MultiQC report, `sequence_coverage.txt` (per database)
+  and `merging/source_families.tsv` (per source family). Cells stay empty for rows without these columns.
 
 ## v2.0.0 - 2026-12-24
 

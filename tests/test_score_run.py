@@ -29,6 +29,24 @@ class ScoreRunTest(unittest.TestCase):
         self.tmp = Path(tmpdir.name)
         self.msas = self.tmp / "tool"
         self.msas.mkdir()
+        self.before = self.tmp / "before"
+        self.before.mkdir()
+
+    def write_families(self, folder, families, extension=".faa"):
+        for family, ids in families.items():
+            (folder / f"{family}{extension}").write_text(
+                # Only its sequence tells X from X_1_2.
+                "".join(
+                    f">{raw_id}\n{'MGGG' if raw_id == 'X' else 'MA'}\n"
+                    for raw_id in ids
+                )
+            )
+
+    def write_merges(self, merges):
+        table = self.tmp / "merged_families.tsv"
+        lines = [f"{merged}\t{','.join(names)}\n" for merged, names in merges.items()]
+        table.write_text("merged_family\tmembers\n" + "".join(lines))
+        return table
 
     def score(self, *args):
         cwd = Path(tempfile.mkdtemp(dir=self.tmp))
@@ -124,6 +142,124 @@ class ScoreRunTest(unittest.TestCase):
         result, _out = self.score("--clustering_tsv", clustering)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("clustering_tsv line 2 needs two columns", result.stderr)
+
+    # Two merges: t_1_2 loses one decoy, t_3_4 all of t_3. PF99998 is 711279214 and 1446399400.
+    SOURCES = {
+        "t_1": ["1814953751/1-2"],
+        "t_2": ["711279214", "tr_Q8ZZZ9_DECOY"],
+        "t_3": ["1446399400", "2632373804", "sp_P12345_NAME"],
+        "t_4": ["X"],
+        "t_5": ["Q9X1J3/1-250"],
+    }
+    MERGES = {"t_1_2": ["t_1", "t_2"], "t_3_4": ["t_3", "t_4"]}
+
+    def test_a_merge_that_keeps_its_members_and_one_that_loses_a_source_family(self):
+        self.write_families(self.before, self.SOURCES, ".faa")
+        final = {"t_1_2": ["1814953751", "711279214"], "t_3_4": ["X"]}
+        self.write_families(self.msas, final | {"t_5": self.SOURCES["t_5"]})
+        result, out = self.score(
+            *("--families_before", self.before),
+            *("--merged_families", self.write_merges(self.MERGES)),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = read_table(out / "merging" / "source_families.tsv")
+        columns = ("merged_family", "n_before", "n_in_merged", "n_in_any_final")
+        self.assertEqual(
+            {
+                row["source_family"]: tuple(row[name] for name in columns)
+                for row in rows
+            },
+            {
+                "t_1": ("t_1_2", "1", "1", "1"),
+                # Exactly half is not below half.
+                "t_2": ("t_1_2", "2", "1", "1"),
+                "t_3": ("t_3_4", "3", "0", "0"),
+                "t_4": ("t_3_4", "1", "1", "1"),
+            },
+        )
+        scorecard = read_table(out / "scorecard" / "scorecard.tsv")[0]
+        expected = {
+            # All 6 curated sequences before, 4 after; the other two lost sequences are decoys.
+            "sequence_coverage_before_merging": "1.000000",
+            "sequence_coverage": "0.666667",
+            "sequence_coverage_lost": "0.333333",
+            "n_family_merges": "2",
+            "n_source_families": "4",
+            "n_source_families_below_half": "1",
+            "n_source_sequences_lost": "4",
+        }
+        self.assertEqual({name: scorecard[name] for name in expected}, expected)
+        by_layer = {
+            row["db"]: (row["matched_before_merging"], row["percentage_points_lost"])
+            for row in read_table(out / "db_coverage" / "sequence_coverage.txt")
+        }
+        self.assertEqual(by_layer, {"panther": ("1", "0.00"), "pfam": ("5", "40.00")})
+
+    def test_rebuilt_families_among_those_before_merging_are_left_out(self):
+        # As nf-core/proteinfamilies `iterative` publishes them: t_3_4 became two families, and
+        # t_1_2_1 would make 1446399400 look found before merging.
+        rebuilt = {
+            "t_1_2_1": ["1446399400"],
+            "t_3_4_1": ["X"],
+            "t_3_4_2": ["tr_Q8ZZZ9_DECOY"],
+        }
+        sources = {**self.SOURCES, "t_3": ["2632373804"]}
+        self.write_families(self.before, sources | rebuilt)
+        self.write_families(self.msas, rebuilt)
+        result, out = self.score(
+            *("--families_before", self.before),
+            *("--merged_families", self.write_merges(self.MERGES)),
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        scorecard = read_table(out / "scorecard" / "scorecard.tsv")[0]
+        name = "sequence_coverage_before_merging_recovered_universe_ids"
+        self.assertEqual(scorecard[name], "5")
+        in_merged = {
+            row["source_family"]: row["n_in_merged"]
+            for row in read_table(out / "merging" / "source_families.tsv")
+        }
+        self.assertEqual(in_merged, {"t_1": "0", "t_2": "0", "t_3": "0", "t_4": "1"})
+
+    def test_what_a_row_does_not_give_stays_empty(self):
+        self.write_families(self.msas, self.SOURCES)
+        self.write_families(self.before, self.SOURCES)
+        name, count = "sequence_coverage_before_merging", "n_source_sequences_lost"
+        before = ("--families_before", self.before)
+        no_merge = ("--merged_families", self.write_merges({}))
+        for args, expected in (
+            ((), ("", "")),
+            (before, ("1.000000", "")),
+            ((*before, *no_merge), ("1.000000", "0")),
+        ):
+            with self.subTest(args):
+                result, out = self.score(*args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                row = read_table(out / "scorecard" / "scorecard.tsv")[0]
+                self.assertEqual((row[name], row[count]), expected)
+                self.assertEqual((out / "merging").exists(), bool(args))
+
+    def test_the_wrong_folder_or_table_fails_the_row(self):
+        self.write_families(self.msas, {"t_1_2": ["X"]})
+        self.write_families(self.before, {"t_1": ["X"]})
+        merges = self.write_merges({"t_1_2": ["t_1", "t_2"]})
+        no_header = self.tmp / "no_header.tsv"
+        no_header.write_text("t_1_2\tt_1,t_2\n")
+        for table, message in (
+            (merges, "members are not in it: t_2"),
+            (no_header, "needs a header"),
+        ):
+            with self.subTest(message):
+                result, _out = self.score(
+                    *("--families_before", self.before, "--merged_families", table)
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(message, result.stderr)
+        self.write_families(self.before, {"t_2": ["nope", "nada", "nil"]})
+        result, _out = self.score(
+            *("--families_before", self.before, "--merged_families", merges)
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("families_before_merging: unmapped_fraction 0.75", result.stderr)
 
 
 class ScorecardWeightsTest(unittest.TestCase):

@@ -12,6 +12,7 @@ import csv
 import functools
 import gzip
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -209,6 +210,39 @@ def family_files_from_metadata(sampled_fasta_dir, metadata_file):
     return family_files
 
 
+@functools.lru_cache(maxsize=None)
+def read_merges(path):
+    """{merged family: [source families]} of a `merged_family<TAB>members` table, members by comma."""
+    with open_text(path) as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        if not {"merged_family", "members"} <= set(reader.fieldnames or ()):
+            raise SystemExit(
+                "merged_families needs a header with the columns merged_family and members"
+            )
+        merges = {}
+        for row in reader:
+            sources = [name for name in (row["members"] or "").split(",") if name]
+            if not row["merged_family"] or not sources:
+                raise SystemExit(
+                    f"merged_families line {reader.line_num} names no merged family or no members"
+                )
+            if row["merged_family"] in merges:
+                raise SystemExit(
+                    f"merged_families lists {row['merged_family']!r} twice"
+                )
+            merges[row["merged_family"]] = sources
+    return merges
+
+
+def merge_of(family, merges):
+    """The merge that built a family, or None. An iterative tool may build several from one merge,
+    named `<merged family>_<n>`."""
+    if family in merges:
+        return family
+    stem = re.sub(r"_[0-9]+$", "", family)
+    return stem if stem != family and stem in merges else None
+
+
 MEMBER_FIELDS = [
     "file",
     "raw_id",
@@ -379,25 +413,35 @@ def id_fractions(n_raw, members, unmapped, ambiguous, registry):
     )
 
 
-def warn_and_gate(args, unmapped_fraction, ambiguous_fraction, universe_coverage):
+def gate_ids(args, unmapped_fraction, ambiguous_fraction, source=""):
     # Fail the run rather than report. An unresolved ID does not raise on its own -- it just
     # quietly shrinks a set and drags the score toward zero, which is indistinguishable from a tool
     # that genuinely reconstructed nothing. These two gates are what turn that silence into an error.
     if unmapped_fraction > args.max_unmapped_fraction:
         raise SystemExit(
-            f"unmapped_fraction {unmapped_fraction:.6f} exceeds "
+            f"{source}unmapped_fraction {unmapped_fraction:.6f} exceeds "
             f"max_unmapped_fraction {args.max_unmapped_fraction:.6f}"
         )
     if ambiguous_fraction > args.max_ambiguous_fraction:
         raise SystemExit(
-            f"ambiguous_fraction {ambiguous_fraction:.6f} exceeds "
+            f"{source}ambiguous_fraction {ambiguous_fraction:.6f} exceeds "
             f"max_ambiguous_fraction {args.max_ambiguous_fraction:.6f}"
         )
 
     if unmapped_fraction:
-        print(f"Warning: unmapped_fraction={unmapped_fraction:.6f}", file=sys.stderr)
+        print(
+            f"Warning: {source}unmapped_fraction={unmapped_fraction:.6f}",
+            file=sys.stderr,
+        )
     if ambiguous_fraction:
-        print(f"Warning: ambiguous_fraction={ambiguous_fraction:.6f}", file=sys.stderr)
+        print(
+            f"Warning: {source}ambiguous_fraction={ambiguous_fraction:.6f}",
+            file=sys.stderr,
+        )
+
+
+def warn_and_gate(args, unmapped_fraction, ambiguous_fraction, universe_coverage):
+    gate_ids(args, unmapped_fraction, ambiguous_fraction)
     if universe_coverage < LOW_COVERAGE_WARNING_FRACTION:
         print(
             f"Warning: universe_coverage={universe_coverage:.6f} is low; "

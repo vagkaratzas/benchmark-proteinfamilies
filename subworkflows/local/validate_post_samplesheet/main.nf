@@ -5,11 +5,13 @@ def shellWouldExpand(path) {
 }
 
 //
-// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv,input_fasta,trace
+// Parse and validate the POST samplesheet: sample,tool,msa_dir,clustering_tsv,input_fasta,trace,
+// families_before_merging,merged_families
 //
-// Emits one [ meta, msa_dir, clustering_tsv, input_fasta, trace ] tuple per row. `msa_dir` is a directory
-// of MSAs or a .tar.gz / .tgz of them. `clustering_tsv`, `input_fasta` (the FASTA the tool consumed) and `trace` (its Nextflow
-// trace file) are optional and arrive as `[]` when absent, which is how a Nextflow `path` input models "no file".
+// Emits one [ meta, msa_dir, clustering_tsv, input_fasta, trace, families_before_merging, merged_families ] tuple per row.
+// `msa_dir` and `families_before_merging` are each a directory of one file per family, or a .tar.gz / .tgz of it.
+// All but `msa_dir` are optional: `input_fasta` is the FASTA the tool consumed, `trace` its Nextflow trace file and
+// `merged_families` its table of merges. They arrive as `[]` when absent, which is how a Nextflow `path` input models "no file".
 //
 // Every check here fails the whole run rather than dropping the offending row. A silently skipped
 // row would produce a benchmark report that simply omits a tool, which reads as a legitimate
@@ -39,7 +41,7 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 error "POST samplesheet has two columns of one name: ${columns.join(',')}"
             }
             // An unknown column, or a field past the last column, would be dropped without a word.
-            def unknown = columns - ['sample', 'tool', 'msa_dir', 'clustering_tsv', 'input_fasta', 'trace']
+            def unknown = columns - ['sample', 'tool', 'msa_dir', 'clustering_tsv', 'input_fasta', 'trace', 'families_before_merging', 'merged_families']
             if (unknown) {
                 error "POST samplesheet has unknown columns: ${unknown.join(',')}"
             }
@@ -56,6 +58,8 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 def clustering_tsv = row.clustering_tsv?.toString()?.trim()
                 def input_fasta = row.input_fasta?.toString()?.trim()
                 def trace_file = row.trace?.toString()?.trim()
+                def families_before = row.families_before_merging?.toString()?.trim()
+                def merged_families = row.merged_families?.toString()?.trim()
 
                 if (!sample) {
                     error "POST samplesheet row is missing required sample"
@@ -89,13 +93,17 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 def clustering = clustering_tsv ? file(clustering_tsv, glob: false, checkIfExists: true) : []
                 def consumed = input_fasta ? file(input_fasta, glob: false, checkIfExists: true) : []
                 def trace = trace_file ? file(trace_file, glob: false, checkIfExists: true) : []
-                [msa_dir: msas, clustering_tsv: clustering, input_fasta: consumed, trace: trace].each { column, path ->
+                def before = families_before ? file(families_before, glob: false, checkIfExists: true) : []
+                def merges = merged_families ? file(merged_families, glob: false, checkIfExists: true) : []
+                [msa_dir: msas, clustering_tsv: clustering, input_fasta: consumed, trace: trace, families_before_merging: before, merged_families: merges].each { column, path ->
                     if (path && shellWouldExpand(path)) {
                         error "POST samplesheet row ${sample}: the full path of ${column} must not contain any of \$ * ? [ ] { } \\ : ${path}"
                     }
                 }
-                if (!msas.isDirectory() && !(msas.isFile() && msas.name ==~ /.+\.(tar\.gz|tgz)/)) {
-                    error "POST samplesheet row ${sample}: msa_dir must be a directory or a .tar.gz / .tgz file: ${msa_dir}"
+                [msa_dir: msas, families_before_merging: before].each { column, path ->
+                    if (path && !path.isDirectory() && !(path.isFile() && path.name ==~ /.+\.(tar\.gz|tgz)/)) {
+                        error "POST samplesheet row ${sample}: ${column} must be a directory or a .tar.gz / .tgz file: ${path}"
+                    }
                 }
                 if (clustering && !clustering.isFile()) {
                     error "POST samplesheet row ${sample}: clustering_tsv must be a file: ${clustering_tsv}"
@@ -107,13 +115,22 @@ workflow VALIDATE_POST_SAMPLESHEET {
                 if (trace && !trace.isFile()) {
                     error "POST samplesheet row ${sample}: trace must be a file: ${trace_file}"
                 }
+                if (merges && !merges.isFile()) {
+                    error "POST samplesheet row ${sample}: merged_families must be a file: ${merged_families}"
+                }
+                // The table names the source families only; their members are in the other column.
+                if (merges && !before) {
+                    error "POST samplesheet row ${sample}: merged_families needs families_before_merging"
+                }
 
                 tuple(
                     [id: sample, tool: tool],
                     msas,
                     clustering,
                     consumed,
-                    trace
+                    trace,
+                    before,
+                    merges
                 )
             }
         }

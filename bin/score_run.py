@@ -17,6 +17,7 @@ import calculate_db_family_coverage
 import calculate_db_sequence_coverage
 import calculate_family_metrics
 import calculate_jaccard_similarity
+import calculate_merge_retention
 import calculate_runtime
 import calculate_sequence_stats
 import compute_scorecard
@@ -54,6 +55,8 @@ def parse_args():
     parser.add_argument("--clustering_tsv")
     parser.add_argument("--input_fasta")
     parser.add_argument("--trace")
+    parser.add_argument("--families_before")
+    parser.add_argument("--merged_families")
     return parser.parse_args()
 
 
@@ -100,7 +103,10 @@ def main():
         msas=args.msas,
         output_dir="msas",
         input_fasta=args.input_fasta,
+        families_before=args.families_before,
+        merged_families=args.merged_families,
     )
+    before = {"members_before": "members_before.tsv" if args.families_before else None}
     for folder in FOLDERS:
         Path(folder).mkdir()
     call(calculate_runtime, run, trace=args.trace, output="runtime/runtime.tsv")
@@ -117,6 +123,7 @@ def main():
         run,
         universe,
         originals,
+        before,
         original_counts="sequence_coverage/sequence_original_counts.txt",
         output="db_coverage/sequence_coverage.txt",
         sequences_output="db_coverage/curated_sequences.tsv",
@@ -171,6 +178,20 @@ def main():
         original_overlap_file="split_merge/original_overlap_baseline.tsv",
         mqc_csv="split_merge/split_merge_summary_mqc.csv",
     )
+    merging_summary = None
+    if args.families_before:
+        Path("merging").mkdir()
+        merging_summary = "merging/merging_summary.tsv"
+        call(
+            calculate_merge_retention,
+            run,
+            members,
+            before,
+            originals,
+            merged_families=args.merged_families,
+            sources_output="merging/source_families.tsv",
+            summary_output=merging_summary,
+        )
     call(
         compute_scorecard,
         run,
@@ -180,6 +201,7 @@ def main():
         weights=args.scorecard_weights,
         family_metrics="family_metrics/family_metrics.tsv",
         split_merge_summary="split_merge/split_merge_summary.tsv",
+        merging_summary=merging_summary,
         output_file="scorecard/scorecard.tsv",
         mqc_csv="scorecard/scorecard_mqc.csv",
     )

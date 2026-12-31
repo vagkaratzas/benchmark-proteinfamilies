@@ -31,6 +31,14 @@
         "trace": {
             "type": "string",
             "description": "Optional Nextflow trace file of the tool run, written with conf/arms/trace.config (task_id,name,status,submit,complete,realtime,%cpu), for CPU hours and wall time."
+        },
+        "families_before_merging": {
+            "type": "string",
+            "description": "Optional directory, or a .tar.gz / .tgz of it, with one alignment or FASTA per family as recruited, before families are merged or removed. For proteinfamilies with --save_intermediates: intermediates/fasta/hmmsearch_filtered_recruited/<id> (standard) or intermediates/fasta/mgnifam_family_members/<id> (iterative)."
+        },
+        "merged_families": {
+            "type": "string",
+            "description": "Optional table of merges with the columns merged_family and members (source families, separated by commas), for example proteinfamilies families/<id>/<id>_merged_families.tsv. Needs families_before_merging. A table with a header only means that nothing merged."
         }
     },
     "required": ["sample", "tool", "msa_dir"],

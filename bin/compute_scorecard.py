@@ -13,7 +13,8 @@ universe_ids / unique generated universe_ids.
 n_one_to_one + n_splits + n_merges + n_vanished + n_spurious.
 
 parent_id coverage is emitted as auxiliary QC only. It is not a component and
-does not affect the composite or ranking.
+does not affect the composite or ranking. Nor do the columns about merging, which
+stay empty for a run whose samplesheet row does not name its families before merging.
 """
 
 import argparse
@@ -22,6 +23,7 @@ import json
 import math
 from pathlib import Path
 
+from calculate_merge_retention import SUMMARY_FIELDS as MERGING_FIELDS
 from post_common import (
     load_generated_families,
     load_original_families,
@@ -61,6 +63,7 @@ FIELDNAMES = [
     "parent_id_coverage_aux",
     "parent_id_coverage_recovered_parent_ids",
     "parent_id_coverage_total_parent_ids",
+    *MERGING_FIELDS,
     "scorecard_weights",
 ]
 
@@ -79,6 +82,9 @@ def parse_args():
     parser.add_argument("--pre_universe_sha256", required=True)
     parser.add_argument("--family_metrics", required=True)
     parser.add_argument("--split_merge_summary", required=True)
+    parser.add_argument(
+        "--merging_summary", help="Optional summary of calculate_merge_retention.py."
+    )
     parser.add_argument("--output_file", required=True)
     parser.add_argument("--mqc_csv", default="scorecard_mqc.csv")
     parser.add_argument("--weights", default="")
@@ -241,7 +247,10 @@ def scorecard_row(args, universe_sha256):
         / weight_sum
     )
 
+    merging = read_table(args.merging_summary)[0] if args.merging_summary else {}
+
     return {
+        **merging,
         "sample": args.sample,
         "tool": args.tool,
         "universe_sha256": universe_sha256,
@@ -287,6 +296,10 @@ def write_scorecard(path, row, include_comments):
             handle.write(
                 "# parent_id_coverage_aux=unique_recovered_parent_ids/"
                 "unique_original_parent_ids; not_a_scorecard_component=true\n"
+            )
+            handle.write(
+                "# sequence_coverage_lost=sequence_coverage_before_merging-sequence_coverage; "
+                "n_source_*=families replaced by a merge; not_scorecard_components=true\n"
             )
         writer = csv.DictWriter(handle, fieldnames=FIELDNAMES, delimiter="\t")
         writer.writeheader()

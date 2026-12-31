@@ -13,7 +13,11 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
-from post_common import load_original_families, verify_universe_checksum
+from post_common import (
+    load_generated_families,
+    load_original_families,
+    verify_universe_checksum,
+)
 
 
 def load_original_hits(original_counts_file):
@@ -27,7 +31,7 @@ def load_original_hits(original_counts_file):
     return found
 
 
-def compute_match_stats(originals, found_proteins):
+def compute_match_stats(originals, found_proteins, before=None):
     db_to_members = defaultdict(set)
     lost = defaultdict(set)
     has_input = False
@@ -53,14 +57,31 @@ def compute_match_stats(originals, found_proteins):
                 "input_loss": len(lost[db]) if has_input else "",
             }
         )
+        if before is not None:
+            n_before = len(total_unique & before)
+            rows[-1] |= {
+                "matched_before_merging": n_before,
+                "match_percentage_before_merging": f"{100 * n_before / max(total_count, 1):.2f}",
+                "percentage_points_lost": f"{100 * (n_before - matched_count) / max(total_count, 1):.2f}",
+            }
     return rows
 
 
-def write_curated_sequences(path, sample, originals, found):
-    """Every member of every curated family, and whether any generated family holds it."""
+def write_curated_sequences(path, sample, originals, found, before):
+    """Every member of every curated family, and whether any generated family holds it, at the end and
+    before merging (empty if unknown)."""
     with Path(path).open("w", newline="") as out:
         writer = csv.writer(out, delimiter="\t")
-        writer.writerow(["sample", "db_layer", "family", "universe_id", "found"])
+        writer.writerow(
+            [
+                "sample",
+                "db_layer",
+                "family",
+                "universe_id",
+                "found",
+                "found_before_merging",
+            ]
+        )
         for family in originals:
             for universe_id in sorted(family["members"]):
                 writer.writerow(
@@ -70,6 +91,7 @@ def write_curated_sequences(path, sample, originals, found):
                         family["family"],
                         universe_id,
                         int(universe_id in found),
+                        "" if before is None else int(universe_id in before),
                     ]
                 )
 
@@ -83,6 +105,9 @@ def parse_args():
     )
     parser.add_argument(
         "--originals", required=True, help="originals.tsv of prepare_run.py."
+    )
+    parser.add_argument(
+        "--members_before", help="Optional members_before.tsv of prepare_run.py."
     )
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
@@ -104,9 +129,13 @@ def main():
     )
     found_proteins = load_original_hits(args.original_counts)
     originals = load_original_families(args.originals)
-    rows = compute_match_stats(originals, found_proteins)
+    before = None
+    if args.members_before:
+        families = load_generated_families(args.members_before)
+        before = set().union(*(family["members"] for family in families))
+    rows = compute_match_stats(originals, found_proteins, before)
     write_curated_sequences(
-        args.sequences_output, args.sample, originals, found_proteins
+        args.sequences_output, args.sample, originals, found_proteins, before
     )
 
     with Path(args.output).open("w", newline="") as out:
@@ -121,6 +150,9 @@ def main():
                 "matched",
                 "total",
                 "input_loss",
+                "matched_before_merging",
+                "match_percentage_before_merging",
+                "percentage_points_lost",
             ],
             delimiter="\t",
         )

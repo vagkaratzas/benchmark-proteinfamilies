@@ -8,9 +8,9 @@ process SCORE_RUN {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    // One of msa_dir and msa_archive is set, the other is []; the last three files are optional. The fixed
-    // names keep a user's file name out of the script. msa_dir_state is there for the task hash only.
-    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(clustering_tsv, stageAs: 'clustering.tsv'), path(input_fasta, stageAs: 'input.fasta'), path(trace, stageAs: 'trace.txt'), val(msa_dir_state)
+    // One of msa_dir and msa_archive is set, the other is []; the other files are optional. The fixed names
+    // keep a user's file name out of the script. dir_states is there for the task hash only.
+    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(clustering_tsv, stageAs: 'clustering.tsv'), path(input_fasta, stageAs: 'input.fasta'), path(trace, stageAs: 'trace.txt'), path(families_before, stageAs: 'families_before_in'), path(merged_families, stageAs: 'merged_families.tsv'), val(dir_states)
     path sampled_fasta
     path metadata
     path id_registry
@@ -37,7 +37,7 @@ process SCORE_RUN {
     tuple val(meta), path("runtime/runtime.tsv")                           , emit: runtime
     tuple val(meta), path("{split_merge,scorecard}/*_mqc.csv")             , emit: mqc
     // Everything a run publishes, in its folders.
-    tuple val(meta), path("{db_coverage,family_metrics,investigation,reproducibility_stats,runtime,scorecard,sequence_coverage,split_merge}/*"), emit: tables
+    tuple val(meta), path("{db_coverage,family_metrics,investigation,merging,reproducibility_stats,runtime,scorecard,sequence_coverage,split_merge}/*"), emit: tables
     // Nextflow shows no stderr of a task that passed, so the caller logs the warnings in it.
     tuple val(meta), path(".command.err")                                  , emit: stderr
 
@@ -53,6 +53,8 @@ process SCORE_RUN {
         clustering_tsv ? '--clustering_tsv clustering.tsv' : '',
         input_fasta ? '--input_fasta input.fasta' : '',
         trace ? '--trace trace.txt' : '',
+        families_before ? '--families_before families_before_in' : '',
+        merged_families ? '--merged_families merged_families.tsv' : '',
         min_universe_coverage ? "--min_universe_coverage ${min_universe_coverage}" : '',
         scorecard_weights ? "--scorecard_weights '${scorecard_weights}'" : ''
     ].findAll().join(' ')

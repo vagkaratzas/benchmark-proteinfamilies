@@ -122,7 +122,7 @@ once per arm. PRE also emits `id_registry.tsv` and `universe.sha256` beside it; 
 The three arms run the same universe with proteinfamilies' defaults, except for:
 
 ```bash
-COMMON="--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal -c conf/arms/trace.config"
+COMMON="--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal --save_intermediates -c conf/arms/trace.config"
 
 # 1. standard_lv1: 3.0.1 as shipped (--linclust-version 1)
 nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input standard_lv1.csv --outdir standard_lv1 $COMMON
@@ -138,14 +138,18 @@ nextflow run nf-core/proteinfamilies -r 3.0.1 -profile singularity --input itera
 `--linclust-version 1`; check it against that pipeline's `conf/modules.config` on every release.
 Run the commands from a clone of this repository, or give the config files by full path.
 
+`--save_intermediates` keeps the families from before merging, which POST needs to count what merging lost.
+
 The POST samplesheet row of an arm, where `<id>` is the `id` of its proteinfamilies samplesheet row:
 
-| column           | value                                                                                                                                                                     |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `msa_dir`        | `<outdir>/families/<id>/<id>_full_msas.tar.gz`                                                                                                                            |
-| `input_fasta`    | `<outdir>/qc/<id>/<id>.faa`                                                                                                                                               |
-| `trace`          | the trace file `conf/arms/trace.config` writes, `<outdir>/pipeline_info/execution_trace_<timestamp>.txt`                                                                  |
-| `clustering_tsv` | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
+| column                    | value                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `msa_dir`                 | `<outdir>/families/<id>/<id>_full_msas.tar.gz`                                                                                                                            |
+| `input_fasta`             | `<outdir>/qc/<id>/<id>.faa`                                                                                                                                               |
+| `trace`                   | the trace file `conf/arms/trace.config` writes, `<outdir>/pipeline_info/execution_trace_<timestamp>.txt`                                                                  |
+| `clustering_tsv`          | leave empty: `clustering/<id>/<id>.tsv` is the initial clustering, before the size filter and family generation, so the completeness check would warn on every honest run |
+| `families_before_merging` | `<outdir>/intermediates/fasta/hmmsearch_filtered_recruited/<id>` for `standard`, `<outdir>/intermediates/fasta/mgnifam_family_members/<id>` for `iterative`               |
+| `merged_families`         | `<outdir>/families/<id>/<id>_merged_families.tsv`; written only if a merge produced a family, otherwise leave empty                                                       |
 
 Each attempt of a run resumed with `-resume` writes its own trace file, and the last one lists the
 tasks of earlier attempts as `CACHED`, which are not counted. For such an arm, put the rows of all its
@@ -160,9 +164,9 @@ During the `post` `workflow_mode`, generated full-family MSAs are compared with 
 POST is samplesheet-driven:
 
 ```
-sample,tool,msa_dir,clustering_tsv,input_fasta,trace
-standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt
-other_tool,mgnifams,/path/to/full_msa,,,
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families
+standard_lv1,proteinfamilies,/path/to/standard_lv1/families/use_case/use_case_full_msas.tar.gz,,/path/to/standard_lv1/qc/use_case/use_case.faa,/path/to/standard_lv1/pipeline_info/execution_trace_<timestamp>.txt,/path/to/standard_lv1/intermediates/fasta/hmmsearch_filtered_recruited/use_case,/path/to/standard_lv1/families/use_case/use_case_merged_families.tsv
+other_tool,mgnifams,/path/to/full_msa,,,,,
 ```
 
 `msa_dir` is **required** and must be the **full-family** MSA directory, not a seed MSA — a seed MSA
@@ -189,9 +193,18 @@ a trace whose dates are formatted instead of epoch milliseconds, or with a task 
 completion time or completes before its submit (the clock was set back), gives CPU hours but no wall
 time.
 
+`families_before_merging` is optional, for a tool that merges families or removes redundant ones: its families
+as they were before that, one alignment or FASTA per family, as a directory or a `.tar.gz` / `.tgz` of it.
+POST then reports the curated sequences found before and after, overall and per database, so a loss shows at
+the step where it happens. `merged_families` is optional too and needs `families_before_merging`: the table of
+merges, tab-separated, with the columns `merged_family` and `members` (the source families, separated by commas,
+named as their files). POST then counts what each source family kept. Both must come from the same run as
+`msa_dir`. A table with a header only says that nothing merged; without a table those cells stay empty, not zero.
+proteinfamilies `iterative` puts the families it rebuilt after a merge into the same folder, as
+`<merged_family>_<n>`: POST leaves them out by the table, so always give it when the run wrote one.
+
 `sample` and `tool` may hold only letters, digits, `_`, `.` and `-`, and must start with a letter or
-digit. The full paths of `msa_dir`, `clustering_tsv`, `input_fasta` and `trace` must not contain any of
-`$ * ? [ ] { } \`.
+digit. The full paths in the samplesheet must not contain any of `$ * ? [ ] { } \`.
 
 A configuration file must provide the PRE outputs used to build the tool input:
 
@@ -232,6 +245,7 @@ post/<sample>/family_metrics/          family_metrics.tsv        (tp/fp/fn, P/R/
 post/<sample>/split_merge/             split_merge_summary.tsv, original_overlap_baseline.tsv
 post/<sample>/scorecard/               scorecard.tsv
 post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt, curated_sequences.tsv
+post/<sample>/merging/                 merging_summary.tsv, source_families.tsv (with families_before_merging)
 post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
                                        paired_comparison.csv     (every two runs, family by family)
@@ -240,7 +254,17 @@ pipeline_info/                         software_versions.yml
 
 - `family_metrics.tsv`: one row for every generated/original pair with a non-empty `universe_id` intersection. `precision_denom=|G|`, `recall_denom=|O|`, `f1` is their harmonic mean, and `jaccard_denom=|G union O|`.
 - `sequence_coverage.txt`: curated sequences recovered per `db_layer`. `input_loss` counts those absent from `input_fasta`, lost before family generation (empty without `input_fasta`).
-- `curated_sequences.tsv`: one row per member of a curated family, with `found` 1 if any generated family holds it.
+- `curated_sequences.tsv`: one row per member of a curated family, with `found` 1 if any generated family holds it, and `found_before_merging`.
+- What merging and redundancy removal lost, for a row with `families_before_merging`. None of it enters the composite.
+  - `sequence_coverage_before_merging` and `sequence_coverage_lost` (before minus after) in `scorecard.tsv`,
+    `benchmark_comparison.csv` and the MultiQC report; per `db_layer` in `sequence_coverage.txt`
+    (`matched_before_merging`, `match_percentage_before_merging`, `percentage_points_lost`).
+  - With `merged_families`, beside them: `n_family_merges`, `n_source_families`, `n_source_sequences_lost` (sequences
+    of the source families that no final family holds, each counted once, decoys included) and
+    `n_source_families_below_half` (source families of which fewer than half the members are in any final family).
+    This needs no curated families.
+  - `source_families.tsv`: one row per source family, with its size before merging, its members in the merged
+    family, and its members in any final family.
 - `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`. Two columns measure how far the generated families repeat each other: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and `multi_family_fraction` (share of the recruited sequences, decoys included, that sit in two or more families). Both are also in `benchmark_comparison.csv`; neither enters the composite.
 - `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
