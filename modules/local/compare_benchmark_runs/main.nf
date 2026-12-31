@@ -13,6 +13,7 @@ process COMPARE_BENCHMARK_RUNS {
     path family_metrics        , stageAs: 'family_metrics/family_metrics_??.tsv'
     path split_merge_summaries , stageAs: 'split_merge/split_merge_summary_??.tsv'
     path db_coverage_files     , stageAs: 'db_coverage/sequence_coverage_??.txt'
+    path curated_sequences     , stageAs: 'curated_sequences/curated_sequences_??.tsv'
     path runtime_files         , stageAs: 'runtime/runtime_??.tsv'
     path decoy_stats           , stageAs: 'decoy_stats/decoy_stats_??.csv'
     path sampled_fasta
@@ -24,6 +25,7 @@ process COMPARE_BENCHMARK_RUNS {
     tuple val(meta), path("benchmark_comparison.csv")        , emit: comparison
     tuple val(meta), path("paired_comparison.csv")           , emit: paired
     tuple val(meta), path("benchmark_comparison_mqc.csv")    , emit: mqc_csv
+    tuple val(meta), path("paired_comparison_mqc.csv")       , emit: mqc_paired
     tuple val(meta), path("f1_jaccard_distribution_mqc.png") , emit: mqc_f1_plot
     tuple val(meta), path("db_layer_coverage_mqc.png")       , emit: mqc_db_plot
 
@@ -42,12 +44,14 @@ process COMPARE_BENCHMARK_RUNS {
         --family_metrics family_metrics/*.tsv \\
         --split_merge_summaries split_merge/*.tsv \\
         --db_coverage_files db_coverage/*.txt \\
+        --curated_sequences curated_sequences/*.tsv \\
         --runtime_files runtime/*.tsv \\
         --decoy_stats decoy_stats/*.csv \\
         --original_base_dir ${sampled_fasta} \\
         --metadata ${metadata} \\
         --output_csv benchmark_comparison.csv \\
         --paired_csv paired_comparison.csv \\
+        --paired_mqc_csv paired_comparison_mqc.csv \\
         --mqc_csv benchmark_comparison_mqc.csv \\
         --f1_jaccard_plot f1_jaccard_distribution_mqc.png \\
         --db_coverage_plot db_layer_coverage_mqc.png
@@ -55,6 +59,6 @@ process COMPARE_BENCHMARK_RUNS {
 
     stub:
     """
-    touch benchmark_comparison.csv paired_comparison.csv benchmark_comparison_mqc.csv f1_jaccard_distribution_mqc.png db_layer_coverage_mqc.png
+    touch benchmark_comparison.csv paired_comparison.csv benchmark_comparison_mqc.csv paired_comparison_mqc.csv f1_jaccard_distribution_mqc.png db_layer_coverage_mqc.png
     """
 }

@@ -204,6 +204,24 @@ nextflow_workflow {
         'trace with glob characters': [
             'clean,tool_clean,FIXTURES/tool_clean,,,OUT/t[1].txt', ['t[1].txt': 'a'], 'the full path of trace must not contain'
         ],
+        'merged_families without families_before_merging': [
+            'clean,tool_clean,FIXTURES/tool_clean,,,,,FIXTURES/merged_families.tsv', [:], 'merged_families needs families_before_merging'
+        ],
+        'families_before_merging is a plain file': [
+            'clean,tool_clean,FIXTURES/tool_clean,,,,FIXTURES/universe.sha256,', [:], 'families_before_merging must be a directory or'
+        ],
+        'families_before_merging without a source family': [
+            'clean,tool_clean,FIXTURES/tool_clean,,,,FIXTURES/tool_clean,FIXTURES/merged_families.tsv', [:], 'members are not in it: cluster_1, cluster_2'
+        ],
+        'initial_clustering without min_cluster_size': [
+            'clean,tool_clean,FIXTURES/tool_clean,,,,,,FIXTURES/initial_clustering.tsv,', [:], 'initial_clustering and min_cluster_size (a whole number from 1) go together'
+        ],
+        'min_cluster_size of zero': [
+            'clean,tool_clean,FIXTURES/tool_clean,,,,,,FIXTURES/initial_clustering.tsv,0', [:], 'initial_clustering and min_cluster_size (a whole number from 1) go together'
+        ],
+        'initial_clustering is a directory': [
+            'clean,tool_clean,FIXTURES/tool_clean,,,,,,FIXTURES/tool_clean,3', [:], 'initial_clustering must be a file'
+        ],
         'input_fasta with glob characters': [
             'clean,tool_clean,FIXTURES/tool_clean,,OUT/in[1].faa', ['in[1].faa': 'a'], 'the full path of input_fasta must not contain'
         ]
@@ -219,7 +237,7 @@ nextflow_workflow {
                     def fixtures = params.fixture_dir + "/universe"
                     ${row[1].collect { name, text -> "file(params.outdir + '/${name}', glob: false).with { f -> f.parent.mkdirs(); f.text = '${text}'.replace(',', '\\n') }" }.join('\n')}
                     def sheet = file(params.outdir + "/samplesheet.csv")
-                    sheet.text = "sample,tool,msa_dir,clustering_tsv,input_fasta,trace\\n" + '''${row[0]}'''.replace("OUT", params.outdir).replace("FIXTURES", fixtures) + "\\n"
+                    sheet.text = "sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families,initial_clustering,min_cluster_size\\n" + '''${row[0]}'''.replace("OUT", params.outdir).replace("FIXTURES", fixtures) + "\\n"
                     input[0] = sheet.toString()
                     input[1] = fixtures + "/id_registry.tsv"
                     input[2] = fixtures + "/combined_decoy.faa"
@@ -441,11 +459,11 @@ nextflow_workflow {
                     )
                 } else {
                     // One of the layer's two originals was consumed.
-                    def coverage = new File(post, "run/db_coverage/sequence_coverage.txt").readLines()*.split("\t")
+                    def coverage = new File(post, "run/db_coverage/sequence_coverage.txt").readLines()*.split("\t")*.toList()
+                    def layer = coverage[0..1].transpose().collectEntries()
                     assertAll(
                         { assert workflow.success },
-                        { assert coverage[0][-4..-1] == ["match_percentage", "matched", "total", "input_loss"] },
-                        { assert coverage[1][-4..-1] == ["50.0", "1", "2", "1"] },
+                        { assert layer.subMap("match_percentage", "matched", "total", "input_loss").values().toList() == ["50.0", "1", "2", "1"] },
                         { assert log_text.contains("Legacy id_registry.tsv") == label.contains("marker") }
                     )
                 }

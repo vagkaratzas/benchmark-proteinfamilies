@@ -31,6 +31,23 @@
         "trace": {
             "type": "string",
             "description": "Optional Nextflow trace file of the tool run, written with conf/arms/trace.config (task_id,name,status,submit,complete,realtime,%cpu), for CPU hours and wall time."
+        },
+        "families_before_merging": {
+            "type": "string",
+            "description": "Optional directory, or a .tar.gz / .tgz of it, with one alignment or FASTA per family as recruited, before families are merged or removed. For proteinfamilies with --save_intermediates: intermediates/fasta/hmmsearch_filtered_recruited/<id> (standard) or intermediates/fasta/mgnifam_family_members/<id> (iterative)."
+        },
+        "merged_families": {
+            "type": "string",
+            "description": "Optional table of merges with the columns merged_family and members (source families, separated by commas), for example proteinfamilies families/<id>/<id>_merged_families.tsv. Needs families_before_merging. A table with a header only means that nothing merged."
+        },
+        "initial_clustering": {
+            "type": "string",
+            "description": "Optional clusters the families started from, two columns separated by a tab: representative and member, for example proteinfamilies clustering/<id>/<id>.tsv. Not the final families, which go in clustering_tsv. Needs min_cluster_size."
+        },
+        "min_cluster_size": {
+            "type": ["integer", "string"],
+            "pattern": "^([1-9][0-9]*)?$",
+            "description": "Smallest initial cluster the tool built a family from, for example the clustering_min_cluster_size of proteinfamilies. Needs initial_clustering."
         }
     },
     "required": ["sample", "tool", "msa_dir"],

@@ -8,9 +8,9 @@ process SCORE_RUN {
         'community.wave.seqera.io/library/biopython:1.84--3318633dad0031e7' }"
 
     input:
-    // One of msa_dir and msa_archive is set, the other is []; the last three files are optional. The fixed
-    // names keep a user's file name out of the script. msa_dir_state is there for the task hash only.
-    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(clustering_tsv, stageAs: 'clustering.tsv'), path(input_fasta, stageAs: 'input.fasta'), path(trace, stageAs: 'trace.txt'), val(msa_dir_state)
+    // One of msa_dir and msa_archive is set, the other is []; the other files are optional. The fixed names
+    // keep a user's file name out of the script. dir_states is there for the task hash only.
+    tuple val(meta), path(msa_dir, stageAs: 'msas_in'), path(msa_archive, stageAs: 'msas.tar.gz'), path(clustering_tsv, stageAs: 'clustering.tsv'), path(input_fasta, stageAs: 'input.fasta'), path(trace, stageAs: 'trace.txt'), path(families_before, stageAs: 'families_before_in'), path(merged_families, stageAs: 'merged_families.tsv'), path(initial_clustering, stageAs: 'initial_clustering.tsv'), val(min_cluster_size), val(dir_states)
     path sampled_fasta
     path metadata
     path id_registry
@@ -33,10 +33,11 @@ process SCORE_RUN {
     tuple val(meta), path("split_merge/split_merge_summary.tsv")           , emit: summary
     tuple val(meta), path("scorecard/scorecard.tsv")                       , emit: scorecard
     tuple val(meta), path("db_coverage/sequence_coverage.txt")             , emit: coverage
+    tuple val(meta), path("db_coverage/curated_sequences.tsv")             , emit: curated
     tuple val(meta), path("runtime/runtime.tsv")                           , emit: runtime
     tuple val(meta), path("{split_merge,scorecard}/*_mqc.csv")             , emit: mqc
     // Everything a run publishes, in its folders.
-    tuple val(meta), path("{db_coverage,family_metrics,investigation,reproducibility_stats,runtime,scorecard,sequence_coverage,split_merge}/*"), emit: tables
+    tuple val(meta), path("{db_coverage,family_metrics,investigation,merging,missed_families,reproducibility_stats,runtime,scorecard,sequence_coverage,split_merge}/*"), emit: tables
     // Nextflow shows no stderr of a task that passed, so the caller logs the warnings in it.
     tuple val(meta), path(".command.err")                                  , emit: stderr
 
@@ -52,6 +53,9 @@ process SCORE_RUN {
         clustering_tsv ? '--clustering_tsv clustering.tsv' : '',
         input_fasta ? '--input_fasta input.fasta' : '',
         trace ? '--trace trace.txt' : '',
+        families_before ? '--families_before families_before_in' : '',
+        merged_families ? '--merged_families merged_families.tsv' : '',
+        initial_clustering ? "--initial_clustering initial_clustering.tsv --min_cluster_size ${min_cluster_size}" : '',
         min_universe_coverage ? "--min_universe_coverage ${min_universe_coverage}" : '',
         scorecard_weights ? "--scorecard_weights '${scorecard_weights}'" : ''
     ].findAll().join(' ')
@@ -76,9 +80,10 @@ process SCORE_RUN {
 
     stub:
     """
-    mkdir db_coverage family_metrics reproducibility_stats runtime scorecard sequence_coverage split_merge
-    touch db_coverage/{family_coverage.csv,sequence_coverage.txt}
+    mkdir db_coverage family_metrics missed_families reproducibility_stats runtime scorecard sequence_coverage split_merge
+    touch db_coverage/{curated_sequences.tsv,family_coverage.csv,sequence_coverage.txt}
     touch family_metrics/{family_metrics.tsv,family_metrics_mqc.csv}
+    touch missed_families/{missed_families.tsv,missed_families_summary.tsv}
     touch reproducibility_stats/{ambiguous.tsv,decoy_stats.csv,jaccard_qc.tsv,jaccard_similarities.csv,unmapped.tsv}
     touch runtime/runtime.tsv
     touch scorecard/{scorecard.tsv,scorecard_mqc.csv}

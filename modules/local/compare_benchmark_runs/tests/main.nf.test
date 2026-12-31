@@ -14,12 +14,13 @@ nextflow_process {
                 input[2] = [ file(params.fixture_dir + "/post/family_metrics.tsv", checkIfExists: true) ]
                 input[3] = [ file(params.fixture_dir + "/post/split_merge_summary.tsv", checkIfExists: true) ]
                 input[4] = [ file(params.fixture_dir + "/post/sequence_coverage.txt", checkIfExists: true) ]
-                input[5] = [ file(params.fixture_dir + "/post/runtime.tsv", checkIfExists: true) ]
-                input[6] = [ file(params.fixture_dir + "/post/decoy_stats.csv", checkIfExists: true) ]
-                input[7] = file(params.fixture_dir + "/universe/sampled_fasta", checkIfExists: true)
-                input[8] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
-                input[9] = file(params.repo_dir + "/bin/benchmark_ids.py", checkIfExists: true)
-                input[10] = file(params.repo_dir + "/bin/post_common.py", checkIfExists: true)
+                input[5] = [ file(params.fixture_dir + "/post/curated_sequences.tsv", checkIfExists: true) ]
+                input[6] = [ file(params.fixture_dir + "/post/runtime.tsv", checkIfExists: true) ]
+                input[7] = [ file(params.fixture_dir + "/post/decoy_stats.csv", checkIfExists: true) ]
+                input[8] = file(params.fixture_dir + "/universe/sampled_fasta", checkIfExists: true)
+                input[9] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
+                input[10] = file(params.repo_dir + "/bin/benchmark_ids.py", checkIfExists: true)
+                input[11] = file(params.repo_dir + "/bin/post_common.py", checkIfExists: true)
                 """
             }
         }
@@ -30,7 +31,8 @@ nextflow_process {
                 { assert snapshot(
                     process.out.comparison,
                     process.out.paired,
-                    process.out.mqc_csv
+                    process.out.mqc_csv,
+                    process.out.mqc_paired
                 ).match() },
                 { assert path(process.out.mqc_f1_plot[0][1]).exists() },
                 { assert path(process.out.mqc_db_plot[0][1]).exists() }
@@ -51,12 +53,13 @@ nextflow_process {
                 input[2] = [ file(params.fixture_dir + "/post/family_metrics.tsv", checkIfExists: true) ]
                 input[3] = [ file(params.fixture_dir + "/post/split_merge_summary.tsv", checkIfExists: true) ]
                 input[4] = [ file(params.fixture_dir + "/post/sequence_coverage.txt", checkIfExists: true) ]
-                input[5] = [ file(params.fixture_dir + "/post/runtime.tsv", checkIfExists: true) ]
-                input[6] = [ file(params.fixture_dir + "/post/decoy_stats.csv", checkIfExists: true) ]
-                input[7] = file(params.fixture_dir + "/universe/sampled_fasta", checkIfExists: true)
-                input[8] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
-                input[9] = file(params.repo_dir + "/bin/benchmark_ids.py", checkIfExists: true)
-                input[10] = file(params.repo_dir + "/bin/post_common.py", checkIfExists: true)
+                input[5] = [ file(params.fixture_dir + "/post/curated_sequences.tsv", checkIfExists: true) ]
+                input[6] = [ file(params.fixture_dir + "/post/runtime.tsv", checkIfExists: true) ]
+                input[7] = [ file(params.fixture_dir + "/post/decoy_stats.csv", checkIfExists: true) ]
+                input[8] = file(params.fixture_dir + "/universe/sampled_fasta", checkIfExists: true)
+                input[9] = file(params.fixture_dir + "/universe/sampled_metadata.csv", checkIfExists: true)
+                input[10] = file(params.repo_dir + "/bin/benchmark_ids.py", checkIfExists: true)
+                input[11] = file(params.repo_dir + "/bin/post_common.py", checkIfExists: true)
                 """
             }
         }
