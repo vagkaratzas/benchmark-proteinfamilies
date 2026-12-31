@@ -202,11 +202,11 @@ and `pipeline_completion`.
 - `subworkflows/local/` — 7: `pipeline_initialisation`, `pipeline_completion`,
   `validate_post_samplesheet`, `download_dbs`, `generate_decoys` (PRE), `score_samples`,
   `report_benchmark` (POST).
-- `bin/` — 28 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
+- `bin/` — 30 Python scripts. `benchmark_ids.py` and `post_common.py` are **libraries**, not CLIs;
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 22 Python test files (102 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 23 Python test files (112 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -282,7 +282,7 @@ never conflate them.
 ## POST samplesheet
 
 ```
-sample,tool,msa_dir,clustering_tsv,input_fasta,trace
+sample,tool,msa_dir,clustering_tsv,input_fasta,trace,families_before_merging,merged_families,initial_clustering,min_cluster_size
 ```
 
 `msa_dir` is **required** and is the sole membership source; it must point at the **full-family** MSA
@@ -301,6 +301,17 @@ Wall time is the latest `complete` minus the earliest `submit` over tasks that a
 epoch milliseconds (`submit:num`), so a time zone or daylight-saving change cannot skew it. They are
 host clock times: a task that completes before its submit (clock set back), or one without a completion
 time, leaves wall time empty. A clock set back between two tasks cannot be seen.
+
+`families_before_merging` and `merged_families` are optional: what the tool had before it merged families or
+removed redundant ones, and its table of merges. `prepare_run.py` puts them through the same id gates into
+`members_before.tsv`, and fails when a source family has no file, which also catches the folder of the final
+families given by mistake. A family that the table says a merge built (`<merged_family>` or
+`<merged_family>_<n>`) is left out: proteinfamilies `iterative` publishes those in the same folder.
+`calculate_merge_retention.py` writes `merging/`.
+
+`initial_clustering` and `min_cluster_size` are optional and go together: the clusters the families started from,
+not the final families of `clustering_tsv`. `prepare_run.py` writes those of the minimum size or more to
+`starting_clusters.tsv`, after the same id gates. Names have no sequence there, so an ambiguous one stays ambiguous.
 
 `hmm_dir` and `generated_fasta_dir` were deliberately removed: nothing consumed the former, and the
 latter was redundant with `msa_dir` and silently broken (it filtered on `.fasta.gz` while both
@@ -322,6 +333,17 @@ into five from one that merges five into one. Therefore:
   over all of them, decoys included. F1 takes the best family per original, so near-copies cost
   nothing there. Reported beside the composite, not in it: the composite's weights are not validated
   yet.
+- **Paired comparison**: best F1 per curated family next to the curated sequences each run of a pair
+  found. F1 alone hid the cost of a looser merge threshold: on a real universe of 150 families the mean rose
+  by 0.003 while 592 curated sequences were lost and 275 gained.
+- **Merging**: curated sequences before and after merging, and what each source family of a merge kept in any
+  final family. Reported beside the composite, not in it. Checked against a separate script on a real run
+  (universe 1, `standard`, merging at 0.8 and 0.9): the same totals and the same row for all 316 source families.
+- **Missed families**: one reason per curated family whose best Jaccard is below `match_threshold`, in a fixed
+  order (`analyze_missed_families.py`), `unknown` rather than a guess when a file is not given. The first four
+  come from the proteinfamilies paper (doi:10.1093/gigascience/giag009) and a release review;
+  `cluster_no_family` covers what they leave open. Not in the composite. On universe 1, `standard`, all 28 missed
+  families of two runs got the same reason as from a separate script.
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
 
@@ -409,10 +431,11 @@ and `nextflow lint` in check-only mode. Run them all with `pre-commit run --all-
 
 `docs/` is a static site, <https://vagkaratzas.github.io/benchmark-proteinfamilies/>: no build step, no
 framework, no request to another site. It explains PRE, the tool step and POST with toy data drawn in
-the browser, and holds no result of a real run. GitHub Pages serves this folder from
+the browser. Results of real runs are in the section "Real results" only, and must equal the README's. GitHub Pages serves this folder from
 `main`, so a change here is public once it is merged there.
 
 - `index.html` holds the text. How decoys are chosen is described only in `<p id="decoy-text">`.
+- `scores-2026-12/` holds the scores behind the "Real results" section and the README tables. Change them together.
 - `metrics.js` repeats the definitions of `calculate_family_metrics.py`, `analyze_splits_merges.py` and
   `compute_scorecard.py`. Change it together with them, then run `node docs/metrics.check.js`.
 - `toy.js` is the toy universe, the toy family builders and the search; `app.js` draws the figures. The

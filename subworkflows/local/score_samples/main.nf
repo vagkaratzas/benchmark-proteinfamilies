@@ -16,7 +16,7 @@ def directoryState(directory) {
 workflow SCORE_SAMPLES {
 
     take:
-    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv, input_fasta, trace ] per samplesheet row
+    samples          // [ meta, msa_dir (directory or tar.gz), clustering_tsv, input_fasta, trace, families_before, merged_families, initial_clustering, min_cluster_size ] per samplesheet row
     registry         // PRE id_registry.tsv
     universe         // PRE combined_decoy.faa
     universe_sha256  // PRE universe.sha256
@@ -35,15 +35,16 @@ workflow SCORE_SAMPLES {
     ch_scoring_scripts = channel.value([
         'prepare_run', 'calculate_runtime', 'calculate_sequence_stats', 'calculate_db_sequence_coverage',
         'analyze_recruited_decoys', 'calculate_jaccard_similarity', 'calculate_db_family_coverage',
-        'calculate_family_metrics', 'analyze_splits_merges', 'compute_scorecard',
-        'investigate_matched_originals', 'benchmark_ids', 'post_common'
+        'calculate_family_metrics', 'analyze_splits_merges', 'analyze_missed_families', 'calculate_merge_retention',
+        'compute_scorecard', 'investigate_matched_originals', 'benchmark_ids', 'post_common'
     ].collect { name -> file("${projectDir}/bin/${name}.py", checkIfExists: true) })
 
     SCORE_RUN(
-        samples.map { meta, msas, clustering_tsv, input_fasta, trace ->
+        samples.map { meta, msas, clustering_tsv, input_fasta, trace, families_before, merged_families, initial_clustering, min_cluster_size ->
+            def states = [msas, families_before].findAll { path -> path && path.isDirectory() }.collect { path -> directoryState(path) }.join(' ')
             msas.isDirectory()
-                ? [ meta, msas, [], clustering_tsv, input_fasta, trace, directoryState(msas) ]
-                : [ meta, [], msas, clustering_tsv, input_fasta, trace, '' ]
+                ? [ meta, msas, [], clustering_tsv, input_fasta, trace, families_before, merged_families, initial_clustering, min_cluster_size, states ]
+                : [ meta, [], msas, clustering_tsv, input_fasta, trace, families_before, merged_families, initial_clustering, min_cluster_size, states ]
         },
         sampled_fasta,
         metadata,
@@ -69,6 +70,7 @@ workflow SCORE_SAMPLES {
     metrics   = SCORE_RUN.out.metrics
     summary   = SCORE_RUN.out.summary
     coverage  = SCORE_RUN.out.coverage
+    curated   = SCORE_RUN.out.curated
     runtime   = SCORE_RUN.out.runtime
     scorecard = SCORE_RUN.out.scorecard
     decoys    = SCORE_RUN.out.decoys

@@ -3,6 +3,31 @@
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## v2.1.0 - 2027-01-01
+
+### Added
+
+- `paired_comparison.csv` and a new table in the MultiQC report show, next to the F1 difference of every two
+  runs, the curated sequences found by both, only by one, the difference in `sequence_coverage`, and the
+  curated families where a run holds fewer than half of what the other found. F1 alone can rise while
+  sequences drop out of every family. `post/<sample>/db_coverage/curated_sequences.tsv` lists the sequences.
+- Optional POST samplesheet columns `families_before_merging` and `merged_families`: POST reports the curated
+  sequences found before merging and redundancy removal next to those found after, the sequences of merged
+  families that end up in no final family, and the source families that keep fewer than half of their members.
+  In `scorecard.tsv`, `benchmark_comparison.csv`, the MultiQC report, `sequence_coverage.txt` (per database)
+  and `merging/source_families.tsv` (per source family). Cells stay empty for rows without these columns.
+- POST gives each curated family that a run missed (best Jaccard below `match_threshold`) one reason: lost during
+  merging, no starting cluster, split, partly matched, or in a cluster but in no family. One row per family in
+  `missed_families/missed_families.tsv`, counts per database beside it, totals in `benchmark_comparison.csv` and the
+  MultiQC report. It needs `families_before_merging` and the new optional samplesheet columns `initial_clustering`
+  and `min_cluster_size`; without them the reason is `unknown`.
+
+### Changed
+
+- README and guide: results for nf-core/proteinfamilies now show what merging loses, why curated families are missed,
+  and merging and recruiting both at 0.8, on eight universes, with the choice of 0.8 for both and its limits.
+  `docs/scores-2026-12/` has the scores, seeds and checksums of every universe and the rules written before the runs.
+
 ## v2.0.0 - 2026-12-24
 
 POST rewritten, PRE reworked. Major because every v1.0.0 parameter was renamed or replaced, and POST

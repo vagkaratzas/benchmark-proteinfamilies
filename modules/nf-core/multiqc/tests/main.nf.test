@@ -25,7 +25,8 @@ nextflow_process {
                 // Tables whose search pattern is not found all end in one section.
                 { assert path(process.out.data[0][1]).resolve("multiqc_split_merge_summary.txt").exists() },
                 { assert path(process.out.data[0][1]).resolve("multiqc_scorecard.txt").exists() },
-                { assert path(process.out.data[0][1]).resolve("multiqc_benchmark_comparison.txt").exists() }
+                { assert path(process.out.data[0][1]).resolve("multiqc_benchmark_comparison.txt").exists() },
+                { assert path(process.out.data[0][1]).resolve("multiqc_paired_comparison.txt").exists() }
             )
         }
 

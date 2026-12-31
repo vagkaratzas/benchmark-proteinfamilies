@@ -318,6 +318,28 @@
             </div>
           </article>
 
+          <article class="card span" id="fig-merging">
+            <h3>A merge can drop proteins</h3>
+            <div class="ids">
+              <div>
+                <p>
+                  Some tools merge similar families and then recruit again for the merged one. Here a family of 8 and a
+                  family of 4 become one. The merged family may not take all of the small one back. POST compares the
+                  families before and after merging, and gives each missed curated family a reason.
+                </p>
+                <label
+                  >Proteins of family B taken back <output id="o-kept"></output
+                  ><input type="range" id="k-kept" min="0" max="4" value="1"
+                /></label>
+              </div>
+              <div>
+                <div class="mini" id="merging-dots"></div>
+                <div class="nums" id="merging-nums" aria-live="polite"></div>
+              </div>
+            </div>
+            <p class="status" id="merging-status" aria-live="polite"></p>
+          </article>
+
           <article class="card span" id="fig-ids">
             <h3>Names are looked up, not guessed</h3>
             <p>
@@ -384,7 +406,9 @@
                 <th scope="row">What went wrong?</th>
                 <td>
                   Counts of splits, merges, lost families and families with no curated partner, plus overlap between the
-                  tool's families.
+                  tool's families. If your tool merges families and you give their state before that, also the proteins
+                  that merging lost. Each curated family that your tool missed gets a reason, for example split into
+                  parts or lost while merging, if you also give its initial clusters.
                 </td>
               </tr>
               <tr>
@@ -402,7 +426,8 @@
                 <th scope="row">Is one run really better?</th>
                 <td>
                   Every two runs compared family by family: the mean difference in F1 with a 95% interval, and how many
-                  families got better or worse (<code>paired_comparison.csv</code>).
+                  families got better or worse (<code>paired_comparison.csv</code>). Next to it, the curated proteins
+                  that only one of the two runs found: F1 can rise while proteins drop out of every family.
                 </td>
               </tr>
               <tr>
@@ -553,7 +578,8 @@
         <p>
           <a href="https://nf-co.re/proteinfamilies">nf-core/proteinfamilies</a> can build families in two ways:
           <code>standard</code>, one pass per family, and <code>iterative</code>, which refines each family in up to
-          three rounds. In December 2026 both ran on seven random universes, with 1,050 curated families in all.
+          three rounds. In December 2026 both ran on eight random universes, with 1,200 curated families in all. The
+          first table has the seven universes of the first round.
         </p>
         <div class="card">
           <h3>Which algorithm, and which merge threshold?</h3>
@@ -606,35 +632,249 @@
             </table>
           </div>
           <p class="small">
-            The merge threshold is <code>--family_similarity_min_model_coverage</code>. A missed family counts as 0 in
-            the mean F1.
+            The merge threshold is <code>--family_similarity_min_model_coverage</code>. Recruiting was at 0.9 here. A
+            missed family counts as 0 in the mean F1.
           </p>
         </div>
+        <div class="card">
+          <h3>What does merging lose?</h3>
+          <p>
+            The pipeline recruits members for each family, merges similar families, and recruits again. Proteins that do
+            not fit the merged family drop out. These are eight universes with 1,200 curated families.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Table: curated proteins found before and after merging, eight universes"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Algorithm</th>
+                  <th scope="col">Merging</th>
+                  <th scope="col">Recruiting</th>
+                  <th scope="col">Mean best F1</th>
+                  <th scope="col">Proteins found before merging</th>
+                  <th scope="col">Proteins found at the end</th>
+                  <th scope="col">Sequences in two or more families</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.9</td>
+                  <td>0.9</td>
+                  <td>0.917</td>
+                  <td>94.3%</td>
+                  <td>89.2%</td>
+                  <td>5.4%</td>
+                </tr>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.8</td>
+                  <td>0.9</td>
+                  <td>0.920</td>
+                  <td>94.3%</td>
+                  <td>88.3%</td>
+                  <td>2.4%</td>
+                </tr>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.8</td>
+                  <td>0.8</td>
+                  <td>0.937</td>
+                  <td>96.4%</td>
+                  <td>92.5%</td>
+                  <td>3.6%</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.9</td>
+                  <td>0.9</td>
+                  <td>0.977</td>
+                  <td>99.7%</td>
+                  <td>99.5%</td>
+                  <td>22.6%</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.9</td>
+                  <td>0.977</td>
+                  <td>99.7%</td>
+                  <td>99.5%</td>
+                  <td>20.0%</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.8</td>
+                  <td>0.976</td>
+                  <td>99.7%</td>
+                  <td>99.5%</td>
+                  <td>16.4%</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="small">Recruiting is <code>--recruit_min_model_coverage</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Why was a family missed?</h3>
+          <p>
+            Here a family counts as missed if no tool family reaches Jaccard 0.5 with it. Each one gets the first reason
+            that fits. These are universes 1 to 7, with 1,050 curated families.
+          </p>
+          <div
+            class="scroll"
+            tabindex="0"
+            role="region"
+            aria-label="Table: reasons for missed curated families, seven universes"
+          >
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Algorithm</th>
+                  <th scope="col">Merging</th>
+                  <th scope="col">Recruiting</th>
+                  <th scope="col">Missed</th>
+                  <th scope="col">Split into parts</th>
+                  <th scope="col">Lost during merging</th>
+                  <th scope="col">Partly matched</th>
+                  <th scope="col">No starting cluster</th>
+                  <th scope="col">Cluster, but no family</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.9</td>
+                  <td>0.9</td>
+                  <td>69</td>
+                  <td>47</td>
+                  <td>16</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.8</td>
+                  <td>0.9</td>
+                  <td>66</td>
+                  <td>39</td>
+                  <td>20</td>
+                  <td>4</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <th scope="row">standard</th>
+                  <td>0.8</td>
+                  <td>0.8</td>
+                  <td>51</td>
+                  <td>28</td>
+                  <td>17</td>
+                  <td>2</td>
+                  <td>3</td>
+                  <td>1</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.9</td>
+                  <td>0.9</td>
+                  <td>21</td>
+                  <td>10</td>
+                  <td>5</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.9</td>
+                  <td>22</td>
+                  <td>10</td>
+                  <td>6</td>
+                  <td>3</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.8</td>
+                  <td>23</td>
+                  <td>8</td>
+                  <td>6</td>
+                  <td>6</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <h3>The choice: 0.8 for both, with open questions</h3>
+        <p>
+          Version 3.1.0 of the pipeline is to have merging and recruiting both at 0.8 by default. The two algorithms
+          share these settings.
+        </p>
         <ul>
           <li>
-            <strong><code>iterative</code> rebuilds families better,</strong> in every one of the seven universes:
-            +0.058 in mean F1 at 0.8 (95% interval 0.048 to 0.067). Most of the gain is on large, diverse families.
+            <strong>For it, <code>standard</code>:</strong> better in every one of the eight universes, +0.020 in mean
+            F1 over 0.9 for both (95% interval 0.015 to 0.025). It finds 92.5% of the curated proteins instead of 89.2%,
+            and splits fewer families.
           </li>
           <li>
-            <strong>Its price is overlap and time.</strong> One sequence in five sits in two or more families, and it
-            uses about 2.2 times the CPU time. F1 does not see overlap, so read both columns.
+            <strong>For it, <code>iterative</code>:</strong> the same F1 within the noise (-0.001, interval -0.004 to
+            0.002), and 16% of its sequences in two or more families instead of 23%. It wins on overlap, not on
+            accuracy.
           </li>
           <li>
-            <strong>Merging at 0.8 is as accurate as at 0.9</strong> and leaves less overlap. In
-            <code>standard</code> it misses two more of the 1,050 families.
+            <strong>Against it:</strong> on the eighth universe, the only one that no earlier threshold choice had used,
+            <code>iterative</code> did worse: F1 0.966 instead of 0.976. Over all eight it also has slightly more decoys
+            in families with curated proteins, 99 rows instead of 85.
+          </li>
+          <li>
+            <strong>Not known:</strong> what a looser recruiting limit does to whole proteins. These universes hold
+            single regions, cut out by the databases.
+          </li>
+        </ul>
+        <h3>What else the runs show</h3>
+        <ul>
+          <li>
+            <strong><code>iterative</code> rebuilds families better,</strong> in every universe and at every setting.
+            Most of the gain is on large, diverse families. Its price is overlap, and about 2.2 times the CPU time.
+          </li>
+          <li>
+            <strong>F1 can hide a loss.</strong> In <code>standard</code>, merging at 0.8 while recruiting at 0.9 gives
+            the same F1 as 0.9 for both within the noise, but 1,514 fewer of the 171,317 curated proteins come back.
+            That is why recruiting was tested too.
+          </li>
+          <li>
+            <strong>Merging loses proteins at every setting</strong> in <code>standard</code>: 4 to 6 of 100. With 0.9
+            for both, most of them are in PANTHER families.
           </li>
           <li>
             <strong>Two versions of the clustering step score the same</strong> (<code>--linclust-version 1</code> and
             Linclust2; <code>standard</code>, three universes).
           </li>
         </ul>
+        <h3>Check it yourself</h3>
         <p>
-          Universes 1 to 3 picked the candidate thresholds and universes 4 to 7 decided between them, so none is left to
-          test the final value on. The proteins are single regions cut out by the databases, not whole proteins.
-          <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies#results-nf-coreproteinfamilies"
-            >All settings, scores per database, intervals and limits</a
-          >
-          are in the README.
+          The <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies#check-it-yourself">README</a> has the
+          commands, seeds, checksums and database files to repeat the runs, and all intervals and limits. You can also
+          take the <a href="scores-2026-12/scores.csv">scores of every universe</a> (CSV) and the
+          <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies/blob/main/docs/scores-2026-12/RULES.md"
+            >rules written before the 0.8 runs</a
+          >.
+        </p>
+        <p class="small">
+          Universes 1 to 7 were used for every threshold choice, so none of them is left to test the final values on.
+          The eighth ran on another machine and a later version of the pipeline.
         </p>
       </section>
 

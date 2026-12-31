@@ -1,0 +1,7 @@
+sample	db_layer	family	universe_id	found
+clean	pfam	PF00001	1814953751	1
+clean	pfam	PF00004	2632373804	0
+clean	pfam	PF00005	X	0
+clean	pfam	PF99998	1446399400	0
+clean	pfam	PF99998	711279214	0
+clean	panther	PTHR00001	Q9X1J3/1-250	1

@@ -16,7 +16,7 @@
                         "id": "comparison",
                         "tool": "comparison"
                     },
-                    "paired_comparison.csv:md5,8884eb33ddc1c32f0db1000a0947261e"
+                    "paired_comparison.csv:md5,5155c9a580ab1618eeac99a0cc883795"
                 ]
             ],
             [
@@ -27,9 +27,18 @@
                     },
                     "benchmark_comparison_mqc.csv:md5,10d3682d6131fadf6054c1069a8a45f6"
                 ]
+            ],
+            [
+                [
+                    {
+                        "id": "comparison",
+                        "tool": "comparison"
+                    },
+                    "paired_comparison_mqc.csv:md5,71b984e926e7ac09cbecbe0c1a88439f"
+                ]
             ]
         ],
-        "timestamp": "2026-12-24T18:29:14.748266483",
+        "timestamp": "2026-12-31T15:17:20.899690843",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
@@ -71,7 +80,7 @@
                             "id": "comparison",
                             "tool": "comparison"
                         },
-                        "f1_jaccard_distribution_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "paired_comparison_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "4": [
@@ -80,24 +89,33 @@
                             "id": "comparison",
                             "tool": "comparison"
                         },
-                        "db_layer_coverage_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                        "f1_jaccard_distribution_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
                 "5": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "db_layer_coverage_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
+                "6": [
                     [
                         "COMPARE_BENCHMARK_RUNS",
                         "python",
                         "3.13.3"
                     ]
                 ],
-                "6": [
+                "7": [
                     [
                         "COMPARE_BENCHMARK_RUNS",
                         "matplotlib",
                         "3.10.3"
                     ]
                 ],
-                "7": [
+                "8": [
                     [
                         "COMPARE_BENCHMARK_RUNS",
                         "pandas",
@@ -140,6 +158,15 @@
                         "f1_jaccard_distribution_mqc.png:md5,d41d8cd98f00b204e9800998ecf8427e"
                     ]
                 ],
+                "mqc_paired": [
+                    [
+                        {
+                            "id": "comparison",
+                            "tool": "comparison"
+                        },
+                        "paired_comparison_mqc.csv:md5,d41d8cd98f00b204e9800998ecf8427e"
+                    ]
+                ],
                 "paired": [
                     [
                         {
@@ -172,7 +199,7 @@
                 ]
             }
         ],
-        "timestamp": "2026-12-24T18:29:22.365069068",
+        "timestamp": "2026-12-31T15:17:25.156890622",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
