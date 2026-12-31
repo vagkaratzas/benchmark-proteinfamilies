@@ -366,41 +366,45 @@ NCBIFAM has two types of families; TIGRxxxxx and NFxxxxxx. PANTHER is tens of GB
 What the benchmark says about [nf-core/proteinfamilies](https://nf-co.re/proteinfamilies), and which of its
 defaults rest on it. Measured in December 2026 on the development version of 3.1.0
 ([`248eaef`](https://github.com/nf-core/proteinfamilies/commit/248eaef), mgnifam 5.0.0) and seven
-universes from this pipeline (2.0.0); an eighth, made later, is added where a table says so. Each universe has
-150 curated families (50 each from NCBIFAM, PANTHER and Pfam) and 10,000 SwissProt decoys, about 29,000 to
-33,000 sequences in all.
+universes from this pipeline (2.0.0); an eighth, made later on another machine, is added where a table says so. Each
+universe has 150 curated families (50 each from NCBIFAM, PANTHER and Pfam) and 10,000 SwissProt decoys, about 29,000
+to 33,000 sequences in all.
 
 **In short**
 
-- `--family_generation_algorithm iterative` rebuilds curated families better than `standard` in all seven universes:
-  mean best F1 0.977 against 0.917.
-- Its families overlap more: 20 to 23% of its sequences sit in two or more families, against 2 to 5%. It also uses
-  about 2.2 times the CPU time.
-- Merging similar families at 0.8 instead of 0.9 (`--family_similarity_min_model_coverage`) gives the same F1 within
-  the noise and less overlap, but in `standard` it loses curated sequences: 88.3% recovered against 89.2%. F1 does not
-  show this. In `iterative` it costs almost nothing.
-- Most of what `standard` loses while merging is lost at 0.9 already: 5.1 of 100 curated sequences, 5.9 at 0.8.
-- In `standard`, 0.8 for recruiting too (`--recruit_min_model_coverage`) repairs a part of it and scores best: F1 0.937,
-  92.5% recovered. In `iterative` it scored worse on the one universe tried, and both algorithms share the parameter,
-  so this is not yet advice for a default.
+- **The choice for 3.1.0 is 0.8 for both merging and recruiting** (`--family_similarity_min_model_coverage` and
+  `--recruit_min_model_coverage`), made on 1 January 2027 from the runs below. Both algorithms share the two parameters.
+  - `standard` gains clearly over 0.9 for both: mean best F1 0.937 against 0.917, and 92.5% of the curated sequences
+    recovered against 89.2%.
+  - `iterative` is equal within the noise and overlaps less: 16% of its sequences sit in two or more families, against
+    23%.
+  - Against it: on universe 8, the only one that no earlier threshold choice had used, `iterative` was worse (F1 0.966
+    against 0.976). Over all eight it also has slightly more decoys in families with curated sequences (99 rows
+    against 85). Whole proteins are not tested.
+- Merging at 0.8 while recruiting at 0.9, the first choice, has the same F1 as 0.9 for both but loses curated sequences
+  in `standard`: 88.3% recovered against 89.2%. F1 does not show this.
+- `--family_generation_algorithm iterative` rebuilds curated families better than `standard` in all eight universes, at
+  every setting: mean best F1 0.976 against 0.937 at 0.8 for both. Its families overlap more (16% against 4%), and it
+  uses about 2.2 times the CPU time.
 - `--linclust-version 1` and Linclust2 (MMseqs2's own default) score the same.
+
+The scores of every universe and the steps to repeat the runs are under [Check it yourself](#check-it-yourself).
 
 ### What was tested
 
-| Setting                                                             | Values                            | Universes |
-| ------------------------------------------------------------------- | --------------------------------- | --------- |
-| `--family_generation_algorithm`                                     | `standard`, `iterative`           | 1 to 7    |
-| `--family_similarity_min_model_coverage` (merging), both algorithms | 0.9, 0.85, 0.8, 0.7, 0.5          | 1 to 7    |
-| The same at 0.9 and 0.8, both algorithms                            | 0.9, 0.8                          | 8         |
-| Merging and `--recruit_min_model_coverage` both at 0.8, `standard`  | 0.8/0.8                           | 1 to 8    |
-| Merging and `--recruit_min_model_coverage` both at 0.8, `iterative` | 0.8/0.8                           | 8         |
-| MMseqs2 clustering, `standard` only                                 | `--linclust-version 1`, Linclust2 | 1 to 3    |
+| Setting                                                                 | Values                            | Universes |
+| ----------------------------------------------------------------------- | --------------------------------- | --------- |
+| `--family_generation_algorithm`                                         | `standard`, `iterative`           | 1 to 8    |
+| `--family_similarity_min_model_coverage` (merging), both algorithms     | 0.9, 0.85, 0.8, 0.7, 0.5          | 1 to 7    |
+| The same at 0.9 and 0.8, both algorithms                                | 0.9, 0.8                          | 8         |
+| Merging and `--recruit_min_model_coverage` both at 0.8, both algorithms | 0.8/0.8                           | 1 to 8    |
+| MMseqs2 clustering, `standard` only                                     | `--linclust-version 1`, Linclust2 | 1 to 3    |
 
 Every run also had `--clustering_min_cluster_size 3 --skip_sequence_redundancy_removal`; the rest were defaults.
 Recruiting was at its default of 0.9 unless a table says otherwise. No other parameter was tested, so this says nothing
 about the other defaults.
 
-### Scores over all seven universes (1,050 curated families)
+### Merging at 0.9 or 0.8, recruiting at 0.9, seven universes (1,050 curated families)
 
 |                                                 | `standard`, 0.9 | `standard`, 0.8 | `iterative`, 0.9 | `iterative`, 0.8 |
 | ----------------------------------------------- | --------------- | --------------- | ---------------- | ---------------- |
@@ -437,16 +441,17 @@ Paired difference in best F1 per curated family, with a 95% bootstrap interval:
 The pipeline recruits members for each family, merges similar families, and recruits again for the merged one. Members
 that do not fit the merged model drop out. "0.8/0.9" is merging at 0.8 and recruiting at 0.9.
 
-| Eight universes, 1,200 curated families                          | `standard` 0.9/0.9 | `standard` 0.8/0.9 | `standard` 0.8/0.8 | `iterative` 0.9/0.9 | `iterative` 0.8/0.9 |
-| ---------------------------------------------------------------- | ------------------ | ------------------ | ------------------ | ------------------- | ------------------- |
-| Mean best F1, a missed family counting 0                         | 0.917              | 0.920              | **0.937**          | 0.977               | 0.977               |
-| Curated sequences found before merging                           | 94.3%              | 94.3%              | 96.4%              | 99.7%               | 99.7%               |
-| Curated sequences found in the final families                    | 89.2%              | 88.3%              | **92.5%**          | 99.5%               | 99.5%               |
-| Points lost in between                                           | 5.06               | 5.94               | 3.86               | 0.26                | 0.26                |
-| Sequences of merged families in no final family                  | 6,626              | 8,576              | 5,403              | 144                 | 174                 |
-| Merged families that kept fewer than half their members (of all) | 45 (1,054)         | 107 (1,300)        | 31 (1,331)         | 0 (980)             | 0 (1,080)           |
-| Sequences in two or more families                                | 5.4%               | 2.4%               | 3.6%               | 22.6%               | 20.0%               |
-| Mean precision of the best matches                               | 0.996              | 0.995              | 0.994              | 0.982               | 0.981               |
+| Eight universes, 1,200 curated families                          | `standard` 0.9/0.9 | `standard` 0.8/0.9 | `standard` 0.8/0.8 | `iterative` 0.9/0.9 | `iterative` 0.8/0.9 | `iterative` 0.8/0.8 |
+| ---------------------------------------------------------------- | ------------------ | ------------------ | ------------------ | ------------------- | ------------------- | ------------------- |
+| Mean best F1, a missed family counting 0                         | 0.917              | 0.920              | **0.937**          | 0.977               | 0.977               | 0.976               |
+| Curated sequences found before merging                           | 94.3%              | 94.3%              | 96.4%              | 99.7%               | 99.7%               | 99.7%               |
+| Curated sequences found in the final families                    | 89.2%              | 88.3%              | **92.5%**          | 99.5%               | 99.5%               | 99.5%               |
+| Points lost in between                                           | 5.06               | 5.94               | 3.86               | 0.26                | 0.26                | 0.28                |
+| Sequences of merged families in no final family                  | 6,626              | 8,576              | 5,403              | 144                 | 174                 | 156                 |
+| Merged families that kept fewer than half their members (of all) | 45 (1,054)         | 107 (1,300)        | 31 (1,331)         | 0 (980)             | 0 (1,080)           | 0 (1,124)           |
+| Sequences in two or more families                                | 5.4%               | 2.4%               | 3.6%               | 22.6%               | 20.0%               | **16.4%**           |
+| Mean precision of the best matches                               | 0.996              | 0.995              | 0.994              | 0.982               | 0.981               | 0.980               |
+| Decoy rows in families with curated sequences                    | 6                  | 7                  | 8                  | 85                  | 84                  | 99                  |
 
 - **F1 hides the loss.** From 0.9/0.9 to 0.8/0.9, `standard` gains 0.0025 in mean F1 (95% interval -0.0009 to +0.0054)
   and loses 1,514 of 171,317 curated sequences. It recovers fewer in 7 of the 8 universes.
@@ -455,23 +460,28 @@ that do not fit the merged model drop out. "0.8/0.9" is merging at 0.8 and recru
 - **0.8/0.8 in `standard`** beats 0.9/0.9 in each of the eight universes: F1 +0.020 (+0.015 to +0.025), and in PANTHER
   +0.049 (+0.037 to +0.060). It added two decoy rows over eight universes. It is not a gain for every family: in
   universes 1 to 7, 1,255 curated sequences are found only at 0.9/0.9 and 6,083 only at 0.8/0.8.
-- **0.8/0.8 in `iterative`** ran on universe 8 only: F1 -0.010 (-0.025 to -0.000) and mean precision -0.013 against
-  0.9/0.9, mostly from two merges of different curated families.
+- **0.8/0.8 in `iterative`** is equal to 0.9/0.9 in F1 on universes 1 to 7 (0.000, -0.003 to +0.003; four universes
+  better, three worse) and on all eight (-0.001, -0.004 to +0.002). What it gains is less overlap.
+- **Universe 8 disagrees for `iterative`:** F1 -0.010 (-0.025 to -0.000) and mean precision -0.013 against 0.9/0.9,
+  mostly from two merges of different curated families. Universes 1 to 7 lose at most 0.002 in precision.
+- **Single families move both ways in `iterative` at 0.8/0.8.** NF011481 (universe 2) is whole before merging, 63 of 63
+  sequences, and in no final family. PTHR43273 (universe 4) falls from F1 0.97 to 0.48 through false members. TIGR00099
+  (universe 4) and PTHR31305 (universe 5) gain as much.
 
 Which curated sequences only one of two runs finds, and why a curated family has no match (best Jaccard below 0.5, so
 stricter than "found" above), in universes 1 to 7:
 
-| Universes 1 to 7, 1,050 curated families                 | `standard` 0.9/0.9 | `standard` 0.8/0.9 | `standard` 0.8/0.8 | `iterative` 0.9/0.9 | `iterative` 0.8/0.9 |
-| -------------------------------------------------------- | ------------------ | ------------------ | ------------------ | ------------------- | ------------------- |
-| Curated sequences found, but not at 0.9/0.9              |                    | 1,013              | 6,083              |                     | 18                  |
-| Curated sequences found at 0.9/0.9, but not here         |                    | 2,347              | 1,255              |                     | 27                  |
-| Families that keep fewer than half of what 0.9/0.9 found |                    | 7                  | 5                  |                     | 0                   |
-| **Curated families without a match**                     | 69                 | 66                 | 51                 | 21                  | 22                  |
-| Lost during merging: matched before it, not after        | 16                 | 20                 | 17                 | 5                   | 6                   |
-| No starting cluster: none of 3 or more holds any of it   | 3                  | 3                  | 3                  | 3                   | 3                   |
-| Split: parts of it in several families                   | 47                 | 39                 | 28                 | 10                  | 10                  |
-| Partly matched: a part of it in one family               | 3                  | 4                  | 2                  | 3                   | 3                   |
-| In a starting cluster, but in no family                  | 0                  | 0                  | 1                  | 0                   | 0                   |
+| Universes 1 to 7, 1,050 curated families                 | `standard` 0.9/0.9 | `standard` 0.8/0.9 | `standard` 0.8/0.8 | `iterative` 0.9/0.9 | `iterative` 0.8/0.9 | `iterative` 0.8/0.8 |
+| -------------------------------------------------------- | ------------------ | ------------------ | ------------------ | ------------------- | ------------------- | ------------------- |
+| Curated sequences found, but not at 0.9/0.9              |                    | 1,013              | 6,083              |                     | 18                  | 120                 |
+| Curated sequences found at 0.9/0.9, but not here         |                    | 2,347              | 1,255              |                     | 27                  | 174                 |
+| Families that keep fewer than half of what 0.9/0.9 found |                    | 7                  | 5                  |                     | 0                   | 1                   |
+| **Curated families without a match**                     | 69                 | 66                 | 51                 | 21                  | 22                  | 23                  |
+| Lost during merging: matched before it, not after        | 16                 | 20                 | 17                 | 5                   | 6                   | 6                   |
+| No starting cluster: none of 3 or more holds any of it   | 3                  | 3                  | 3                  | 3                   | 3                   | 3                   |
+| Split: parts of it in several families                   | 47                 | 39                 | 28                 | 10                  | 10                  | 8                   |
+| Partly matched: a part of it in one family               | 3                  | 4                  | 2                  | 3                   | 3                   | 6                   |
+| In a starting cluster, but in no family                  | 0                  | 0                  | 1                  | 0                   | 0                   | 0                   |
 
 - Splits are the main reason in both algorithms, and `iterative` has about a quarter of them. That fewer are
   missed at 0.8/0.8 in `standard` comes from fewer splits, not from fewer families lost during merging.
@@ -482,10 +492,11 @@ stricter than "found" above), in universes 1 to 7:
 These numbers come from a separate script on the finished runs, written before POST had the metrics. POST now reports
 them (see [POST output](#post-output)) and gives the same numbers on universe 1, `standard`, at 0.9/0.9 and 0.8/0.9.
 
-### How the merge threshold was chosen
+### How the thresholds were chosen
 
-Universes 1 to 3 picked the candidates: 0.9, 0.8, 0.7 and 0.5 were run, and 0.7 and 0.5 were dropped because each
-missed at least one more curated family than 0.8 in both algorithms. Universes 4 to 7 then decided between 0.9, 0.85 and 0.8. The rule was written down before
+**First round: merging only, recruiting at 0.9.** Universes 1 to 3 picked the candidates: 0.9, 0.8, 0.7 and 0.5 were
+run, and 0.7 and 0.5 were dropped because each missed at least one more curated family than 0.8 in both algorithms.
+Universes 4 to 7 then decided between 0.9, 0.85 and 0.8. The rule was written down before
 0.85 was run, but after 0.9 and 0.8 had been scored on universes 4 to 6: the highest F1, averaged over both algorithms;
 values within 0.001 of each other count as equal, and then the lower overlap wins.
 
@@ -505,26 +516,93 @@ overlap matters most: it scores the same within the noise and overlaps less, but
 more families than 0.8 in `standard` and one more in `iterative`, and it scores lower on NCBIFAM, whose families are
 often close subfamilies.
 
-The rule looked at F1 and overlap, not at lost sequences. With a limit of 0.5 points fewer curated sequences than
-0.9/0.9, written down later for the runs with 0.8/0.8, 0.8/0.9 passes in `iterative` (0.01 points) and fails in
-`standard` (0.89 points in universes 1 to 7). 0.8/0.8 passes in `standard` and has the highest F1.
+That rule looked at F1 and overlap, not at lost sequences.
+
+**Second round: both at 0.8.** Merging at 0.8 while recruiting at 0.9 lets families merge under a looser limit than
+the one their members must then pass. A new rule, written down before 0.8/0.8 was run on universes 1 to 7 but after its
+scores on universe 8 were known, compared the three settings with 0.9/0.9 on those seven universes:
+
+1. Out if there are more than 5 decoy rows or 3 families with decoys more per universe on average, if mean precision
+   is more than 0.01 lower, or if curated sequences recovered are more than 0.5 points lower.
+2. Of the rest, the highest mean best F1 wins; within 0.005 counts as equal. Then more curated sequences recovered,
+   within 0.5 points equal; then the lower overlap.
+3. If 0.8/0.8 wins in `iterative` too, or loses there by at most 0.005 in F1, one shared default is enough.
+
+| Universes 1 to 7                         | 0.9/0.9 | 0.8/0.9        | **0.8/0.8** |
+| ---------------------------------------- | ------- | -------------- | ----------- |
+| `standard`: mean best F1                 | 0.9173  | 0.9198         | **0.9375**  |
+| `standard`: curated sequences recovered  | 89.18%  | 88.29%, so out | 92.41%      |
+| `iterative`: mean best F1                | 0.9774  | 0.9773         | 0.9774      |
+| `iterative`: curated sequences recovered | 99.49%  | 99.49%         | 99.46%      |
+| `iterative`: sequences in 2+ families    | 22.9%   | 20.4%          | **16.8%**   |
+
+0.8/0.8 wins in `standard` on F1 and in `iterative` on overlap only, not on accuracy. On universe 8 alone it would
+break the precision limit in `iterative`. The rules word for word are in
+[docs/scores-2026-12](docs/scores-2026-12/RULES.md).
 
 ### Limits
 
-- No universe is held out for the threshold any more: universes 4 to 7 took part in the choice. The comparison of the
-  two algorithms does not depend on it, since `iterative` leads by about the same margin at 0.9, the old default.
+- No universe is held out for the thresholds any more: universes 1 to 7 took part in both rounds, and universe 8 was
+  known before the second. The comparison of the two algorithms does not depend on it: `iterative` leads in every
+  universe at each of the three settings.
 - Universe 8 was new when it ran, but on a later commit
   ([`cc60f3b`](https://github.com/nf-core/proteinfamilies/commit/cc60f3b)) and another machine. Every difference between
   settings is within one universe and one commit.
-- 0.8/0.8 was tried on universes 1 to 7 after it had scored best in `standard` on universe 8.
+- The step from universes to a default is a judgement: `standard` gains 0.020 in F1, `iterative` gains nothing in
+  accuracy and lost 0.010 on universe 8. One default per algorithm was not chosen, since they share the parameters.
 - The universes hold single regions cut out by the databases, not whole proteins, and at most 33,000 sequences. Whole
-  multi-domain proteins and millions of sequences may behave differently.
+  multi-domain proteins and millions of sequences may behave differently. A looser recruiting limit in particular was
+  not tested on whole proteins.
 - F1 takes the best generated family for each curated one, so overlapping families cost nothing in it. Read the
   overlap rows next to it.
 - The intervals cover the choice of families, not a rerun of the pipeline.
 
-Universes 1 to 7 come from PRE with `--seed` 20261219, 20261226, 20261227, 20261228, 20261229, 20261230 and 20261231,
-on Pfam 37.2, PANTHER 20.0, and the NCBIFAM, SwissProt and InterPro files of 19 December 2026. Universe 8 has seed 561266.
+### Check it yourself
+
+**Recalculate the tables.** [`scores.csv`](docs/scores-2026-12/scores.csv) has one row per universe, algorithm and
+setting, for 0.9/0.9, 0.8/0.9 and 0.8/0.8. Sum the counts, and average `mean_best_f1` over the universes.
+[`universes.tsv`](docs/scores-2026-12/universes.tsv) has the seed and checksum of each universe.
+
+**Repeat a run.** These are the options of the 0.8/0.8 runs; the paths are examples.
+
+```bash
+# 1. The universe: PRE of v2.0.0, seed from universes.tsv. Add --pfam_latest_link file:///path and so on for the files below.
+nextflow run vagkaratzas/benchmark-proteinfamilies -r v2.0.0 -profile singularity \
+    --workflow_mode pre --outdir universe_1 --seed 20261219
+sha256sum universe_1/pre/combined_decoy.faa   # compare with universes.tsv
+
+# 2. The families: samplesheet.csv holds "id,fasta" and "bench,/path/to/universe_1/pre/combined_decoy.faa".
+#    For the other settings change the two coverage values, for `iterative` add --family_generation_algorithm iterative.
+nextflow run nf-core/proteinfamilies -r 248eaef6d3f5b41c0f358b66699bb7a745215903 -profile singularity \
+    --input samplesheet.csv --outdir standard_0.8_0.8 \
+    --clustering_min_cluster_size 3 --skip_sequence_redundancy_removal --save_intermediates \
+    --family_similarity_min_model_coverage 0.8 --recruit_min_model_coverage 0.8 \
+    -c conf/arms/trace.config
+```
+
+Then score the runs with POST (v2.1.0 or later), one samplesheet row per run: the columns are under
+[nf-core/proteinfamilies 3.0.1](#nf-coreproteinfamilies-301), the parameters under
+[post-proteinfamilies](#post-proteinfamilies). `benchmark_comparison.csv` then holds the scores of each run, and
+`paired_comparison.csv` the F1 difference of every two with its interval.
+
+The original runs also had limits on CPUs and memory for one machine, and took steps they shared from each other's cache
+with `-resume`. A repeat without either has not been compared with them.
+
+**Database files.** PRE draws the same universe only from the same files. The links to `current` releases change, and
+then the checksum differs: the comparison can still be repeated, on a new universe.
+
+| Database   | File, downloaded 19 December 2026 | Release                                              | sha256                                                             |
+| ---------- | --------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------ |
+| InterPro   | `interpro.xml.gz`                 | 111.0                                                | `2717f2a2bf4763a34b215b5ad3bf89677a8166b1f54692452486fcc5b17f0e03` |
+| InterPro   | `ParentChildTreeFile.txt`         | 111.0, inferred: downloaded together                 | `860c71fd2aee2cc6422104ca6da99b75093d5ae82d788f53f5e1164b938ccd07` |
+| PANTHER    | `PANTHER20.0_fasta.tgz`           | 20.0                                                 | `43224c54dfc9ac2dbe3cac200c3ebec7f2095eb6e661103bdc99e37f7b19239b` |
+| NCBIFAM    | `hmm_PGAP.SEED.tgz`               | 20.0, inferred: same number of families (18,950)     | `d022ad44331d1426c53646e43fc1e69ddfbfc87c49c912d4e0070dedcfac26a2` |
+| Swiss-Prot | `uniprot_sprot.fasta.gz`          | 2026_04, inferred: same number of proteins (576,073) | `ee99d69f61547d4730fb5e3f71fa574447fbf51f7e841704a3b0f18b98321ac5` |
+| Pfam       | `Pfam-A.seed.gz`                  | 37.2, inferred: same number of families (24,076)     | `362b69ed82ca7bcdce38154a42e6944f56982b293522907214a6ef0e1c13bad1` |
+
+Universe 8 was made on another machine from its own downloads (InterPro 111.0, Pfam 37.2, PANTHER 20.0, Swiss-Prot
+2026_04, the NCBIFAM file of 25 June 2026; no checksums recorded), and ran with proteinfamilies
+[`cc60f3b`](https://github.com/nf-core/proteinfamilies/commit/cc60f3b).
 
 ## Example file formats
 

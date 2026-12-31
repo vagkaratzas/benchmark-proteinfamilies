@@ -435,6 +435,7 @@ the browser. Results of real runs are in the section "Real results" only, and mu
 `main`, so a change here is public once it is merged there.
 
 - `index.html` holds the text. How decoys are chosen is described only in `<p id="decoy-text">`.
+- `scores-2026-12/` holds the scores behind the "Real results" section and the README tables. Change them together.
 - `metrics.js` repeats the definitions of `calculate_family_metrics.py`, `analyze_splits_merges.py` and
   `compute_scorecard.py`. Change it together with them, then run `node docs/metrics.check.js`.
 - `toy.js` is the toy universe, the toy family builders and the search; `app.js` draws the figures. The
