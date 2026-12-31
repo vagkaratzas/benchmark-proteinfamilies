@@ -372,6 +372,39 @@
   $("k-copies").oninput = drawCopies;
   drawCopies();
 
+  function drawMerging() {
+    const kept = +$("k-kept").value;
+    $("o-kept").textContent = kept;
+    const a = range(0, 8);
+    const b = range(8, 12);
+    const merged = range(0, 8 + kept);
+    $("merging-dots").innerHTML = rows(
+      [
+        { name: "Curated A", kind: "cur", members: a },
+        { name: "Curated B", kind: "cur", members: b },
+        { name: "Tool 1, before", kind: "gen", members: a },
+        { name: "Tool 2, before", kind: "gen", members: b },
+        { name: "Merged, after", kind: "gen", members: merged },
+      ],
+      12,
+    );
+    $("merging-nums").innerHTML = nums([
+      ["proteins found before", "12 of 12"],
+      ["proteins found after", `${merged.size} of 12`],
+      ["best F1 of A", f2(pairMetrics(merged, a).f1)],
+      ["best Jaccard of B", f2(pairMetrics(merged, b).jaccard)],
+    ]);
+    const lost = b.size - kept;
+    $("merging-status").textContent =
+      "B has no match of its own any more: lost during merging. " +
+      (lost
+        ? `${plural(lost, "protein is", "proteins are")} in no family` +
+          (kept < b.size / 2 ? ", so B kept fewer than half." : ".")
+        : "All its proteins are still in a family, so no protein is lost, only the border between A and B.");
+  }
+  $("k-kept").oninput = drawMerging;
+  drawMerging();
+
   const REGISTRY = [
     ["bm0000001", "Q9X1J3/1-120", "family A"],
     ["bm0000002", "Q9X1J3/130-250", "family B"],

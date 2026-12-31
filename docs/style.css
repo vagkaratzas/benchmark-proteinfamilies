@@ -166,6 +166,9 @@ small,
   outline: 3px solid var(--link);
   outline-offset: 2px;
 }
+#results .card + .card {
+  margin-top: 1rem;
+}
 .card {
   background: var(--surface);
   border: 1px solid var(--line);

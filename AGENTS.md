@@ -431,7 +431,7 @@ and `nextflow lint` in check-only mode. Run them all with `pre-commit run --all-
 
 `docs/` is a static site, <https://vagkaratzas.github.io/benchmark-proteinfamilies/>: no build step, no
 framework, no request to another site. It explains PRE, the tool step and POST with toy data drawn in
-the browser, and holds no result of a real run. GitHub Pages serves this folder from
+the browser. Results of real runs are in the section "Real results" only, and must equal the README's. GitHub Pages serves this folder from
 `main`, so a change here is public once it is merged there.
 
 - `index.html` holds the text. How decoys are chosen is described only in `<p id="decoy-text">`.

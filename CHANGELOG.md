@@ -22,6 +22,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
   MultiQC report. It needs `families_before_merging` and the new optional samplesheet columns `initial_clustering`
   and `min_cluster_size`; without them the reason is `unknown`.
 
+### Changed
+
+- README and guide: results for nf-core/proteinfamilies now show what merging loses, why curated families are missed,
+  and merging and recruiting both at 0.8, on up to eight universes.
+
 ## v2.0.0 - 2026-12-24
 
 POST rewritten, PRE reworked. Major because every v1.0.0 parameter was renamed or replaced, and POST
