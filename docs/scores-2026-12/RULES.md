@@ -11,7 +11,6 @@ results are in the [README](../../README.md#results-nf-coreproteinfamilies).
 > Only `standard`. The limits of the pilot's rule, here on the seven universes pooled, against 0.9/0.9:
 >
 > 1. Out if: more than 5 decoy rows or 3 contaminated families more per universe on average, mean precision of the best matches more than 0.01 lower, or curated sequences recovered more than 0.5 points lower.
->
 > 2. Of the arms left: highest mean best F1 (missed = 0); within 0.005 counts as equal. Equal: more curated sequences recovered (within 0.5 points is equal), then the lower share of sequences in 2+ families.
 >
 > Reported beside it: members kept after merging, missed families and why, paired intervals. The user decides on any default.
@@ -23,15 +22,12 @@ results are in the [README](../../README.md#results-nf-coreproteinfamilies).
 > A. `iterative`, the rule used for `standard`: the seven laptop universes pooled, against 0.9/0.9.
 >
 > 1. Out if: more than 5 decoy rows or 3 contaminated families more per universe on average, mean precision of the best matches more than 0.01 lower, or curated sequences recovered more than 0.5 points lower.
->
 > 2. Of the arms left: highest mean best F1 (missed = 0); within 0.005 counts as equal. Equal: more curated sequences recovered (within 0.5 points is equal), then the lower share of sequences in 2+ families.
 >
 > B. One shared default or one per algorithm:
 >
 > - 0.8/0.8 wins A: one shared default, 0.8/0.8.
->
 > - 0.8/0.8 passes the limits of A1, loses A2, and its F1 is within 0.005 of the winner: one shared default is enough, at a small cost to `iterative`, to be stated.
->
 > - Otherwise: each algorithm needs its own.
 >
 > Reported beside it: paired intervals, universes better and worse, members kept, missed families and why, the pool with the desktop. The user decides on any default.
