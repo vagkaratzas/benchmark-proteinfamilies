@@ -15,6 +15,7 @@ workflow REPORT_BENCHMARK {
     metrics          // per-sample family metrics
     summary          // per-sample split/merge summary
     coverage         // per-sample db-layer sequence coverage
+    curated          // per-sample curated_sequences.tsv
     runtime          // per-sample runtime.tsv
     decoys           // per-sample decoy_stats.csv
     score_mqc        // MultiQC files produced during scoring
@@ -54,6 +55,7 @@ workflow REPORT_BENCHMARK {
         metrics.map   { _meta, file -> file }.collect(),
         summary.map   { _meta, file -> file }.collect(),
         coverage.map  { _meta, file -> file }.collect(),
+        curated.map   { _meta, file -> file }.collect(),
         runtime.map   { _meta, file -> file }.collect(),
         decoys.map    { _meta, file -> file }.collect(),
         sampled_fasta,
@@ -66,6 +68,7 @@ workflow REPORT_BENCHMARK {
         ch_mqc_files = score_mqc
             .mix(
                 COMPARE_BENCHMARK_RUNS.out.mqc_csv,
+                COMPARE_BENCHMARK_RUNS.out.mqc_paired,
                 COMPARE_BENCHMARK_RUNS.out.mqc_f1_plot,
                 COMPARE_BENCHMARK_RUNS.out.mqc_db_plot
             )

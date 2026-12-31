@@ -206,7 +206,7 @@ and `pipeline_completion`.
   `prepare_benchmark_fasta.py` is also imported by `verify_universe.py` for `references_digest`.
 - `assets/fixtures/` — committed fixtures (universe, PRE, POST, db_metadata, expected goldens). The
   module tests reuse these; no module ships its own copy of test data.
-- `tests/` — 22 Python test files (102 tests) + the 2 workflow nf-tests. Module nf-tests live beside
+- `tests/` — 22 Python test files (104 tests) + the 2 workflow nf-tests. Module nf-tests live beside
   their module, not here. `conf/` — `base.config` (resource labels), `modules.config` (publishing,
   `ext.when`).
 
@@ -322,6 +322,9 @@ into five from one that merges five into one. Therefore:
   over all of them, decoys included. F1 takes the best family per original, so near-copies cost
   nothing there. Reported beside the composite, not in it: the composite's weights are not validated
   yet.
+- **Paired comparison**: best F1 per curated family next to the curated sequences each run of a pair
+  found. F1 alone hid the cost of a looser merge threshold: on a real universe of 150 families the mean rose
+  by 0.003 while 592 curated sequences were lost and 275 gained.
 - **Scorecard**, composed only of `universe_id`-keyed components. Ships labelled **EXPLORATORY**: the
   weights and `association_threshold` are heuristics, not validated on real runs.
 

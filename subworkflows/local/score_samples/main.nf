@@ -69,6 +69,7 @@ workflow SCORE_SAMPLES {
     metrics   = SCORE_RUN.out.metrics
     summary   = SCORE_RUN.out.summary
     coverage  = SCORE_RUN.out.coverage
+    curated   = SCORE_RUN.out.curated
     runtime   = SCORE_RUN.out.runtime
     scorecard = SCORE_RUN.out.scorecard
     decoys    = SCORE_RUN.out.decoys

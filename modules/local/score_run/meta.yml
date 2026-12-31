@@ -147,6 +147,16 @@ output:
           type: file
           description: "Recovered curated sequences per database."
           pattern: "db_coverage/sequence_coverage.txt"
+  curated:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "db_coverage/curated_sequences.tsv":
+          type: file
+          description: "Every member of every curated family, and whether any generated family holds it."
+          pattern: "db_coverage/curated_sequences.tsv"
   runtime:
     - - meta:
           type: map

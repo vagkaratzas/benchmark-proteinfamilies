@@ -119,6 +119,7 @@ def main():
         originals,
         original_counts="sequence_coverage/sequence_original_counts.txt",
         output="db_coverage/sequence_coverage.txt",
+        sequences_output="db_coverage/curated_sequences.tsv",
     )
     call(
         analyze_recruited_decoys,

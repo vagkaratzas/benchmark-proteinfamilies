@@ -36,6 +36,10 @@ input:
         type: file
         description: "Per-run db-layer sequence coverage."
         pattern: "*.txt"
+  - - curated_sequences:
+        type: file
+        description: "Per-run `curated_sequences.tsv`: the curated sequences found and not found."
+        pattern: "*.tsv"
   - - runtime_files:
         type: file
         description: "Per-run `runtime.tsv` (CPU hours, wall time, task counts; empty cells for a run without a trace), left-joined by sample."
@@ -78,7 +82,7 @@ output:
             e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
       - "paired_comparison.csv":
           type: file
-          description: "Every two runs compared over the same curated families: mean F1 difference with a bootstrap interval, overall and per database."
+          description: "Every two runs compared over the same curated families: mean F1 difference with a bootstrap interval, and the curated sequences found by both or only one, overall and per database."
           pattern: "paired_comparison.csv"
   mqc_csv:
     - - meta:
@@ -90,6 +94,16 @@ output:
           type: file
           description: "MultiQC-ready comparison CSV."
           pattern: "benchmark_comparison_mqc.csv"
+  mqc_paired:
+    - - meta:
+          type: map
+          description: |
+            Groovy Map containing sample information
+            e.g. `[ id:'sample1', tool:'proteinfamilies' ]`
+      - "paired_comparison_mqc.csv":
+          type: file
+          description: "MultiQC-ready paired comparison over all databases; above 100 pairs, only those with the run of rank 1."
+          pattern: "paired_comparison_mqc.csv"
   mqc_f1_plot:
     - - meta:
           type: map

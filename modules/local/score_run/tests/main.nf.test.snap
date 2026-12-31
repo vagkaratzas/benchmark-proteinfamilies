@@ -8,6 +8,7 @@
                         "tool": "tool_clean"
                     },
                     [
+                        "curated_sequences.tsv:md5,4bbba4d5e98a0b257b5b448ae531d177",
                         "family_coverage.csv:md5,62f4d56bad54fad0a7fe9c112f559810",
                         "sequence_coverage.txt:md5,1bcc801b15dba9ce95a55b9058e7e18e",
                         "family_metrics.tsv:md5,bf079c8954698848629ce8a415f22644",
@@ -45,7 +46,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-24T18:30:22.983589039",
+        "timestamp": "2026-12-31T15:17:29.64137071",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
@@ -60,6 +61,7 @@
                         "tool": "tool_clean"
                     },
                     [
+                        "curated_sequences.tsv:md5,4bbba4d5e98a0b257b5b448ae531d177",
                         "family_coverage.csv:md5,62f4d56bad54fad0a7fe9c112f559810",
                         "sequence_coverage.txt:md5,1bcc801b15dba9ce95a55b9058e7e18e",
                         "family_metrics.tsv:md5,bf079c8954698848629ce8a415f22644",
@@ -97,7 +99,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-24T18:30:39.310272695",
+        "timestamp": "2026-12-31T15:17:34.146595344",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
@@ -112,6 +114,7 @@
                         "tool": "tool_mangled_ambiguous"
                     },
                     [
+                        "curated_sequences.tsv:md5,2228d83370a0d295ea7e21412e1e20b1",
                         "family_coverage.csv:md5,25d63e3bd000fe3bdfc89ee4c89b961b",
                         "sequence_coverage.txt:md5,ff780f94681ee51a3f7407d67e61630e",
                         "family_metrics.tsv:md5,f55022e9b83ee4d421a37fe12881d888",
@@ -152,7 +155,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-24T18:30:51.786096756",
+        "timestamp": "2026-12-31T15:17:38.681653165",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"
@@ -167,6 +170,7 @@
                         "tool": "tool_clean"
                     },
                     [
+                        "curated_sequences.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "family_coverage.csv:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "sequence_coverage.txt:md5,d41d8cd98f00b204e9800998ecf8427e",
                         "family_metrics.tsv:md5,d41d8cd98f00b204e9800998ecf8427e",
@@ -204,7 +208,7 @@
                 ]
             ]
         ],
-        "timestamp": "2026-12-24T18:31:25.355123764",
+        "timestamp": "2026-12-31T15:17:47.217147073",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.7"

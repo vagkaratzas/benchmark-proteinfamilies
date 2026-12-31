@@ -33,6 +33,7 @@ process SCORE_RUN {
     tuple val(meta), path("split_merge/split_merge_summary.tsv")           , emit: summary
     tuple val(meta), path("scorecard/scorecard.tsv")                       , emit: scorecard
     tuple val(meta), path("db_coverage/sequence_coverage.txt")             , emit: coverage
+    tuple val(meta), path("db_coverage/curated_sequences.tsv")             , emit: curated
     tuple val(meta), path("runtime/runtime.tsv")                           , emit: runtime
     tuple val(meta), path("{split_merge,scorecard}/*_mqc.csv")             , emit: mqc
     // Everything a run publishes, in its folders.
@@ -77,7 +78,7 @@ process SCORE_RUN {
     stub:
     """
     mkdir db_coverage family_metrics reproducibility_stats runtime scorecard sequence_coverage split_merge
-    touch db_coverage/{family_coverage.csv,sequence_coverage.txt}
+    touch db_coverage/{curated_sequences.tsv,family_coverage.csv,sequence_coverage.txt}
     touch family_metrics/{family_metrics.tsv,family_metrics_mqc.csv}
     touch reproducibility_stats/{ambiguous.tsv,decoy_stats.csv,jaccard_qc.tsv,jaccard_similarities.csv,unmapped.tsv}
     touch runtime/runtime.tsv

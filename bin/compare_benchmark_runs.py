@@ -6,7 +6,8 @@ sorting is descending by composite_exploratory, then ascending by sample/tool to
 make ties deterministic.
 
 The paired comparison takes the best F1 of every curated family in both runs, 0 for a family a run
-missed, so the families' own difficulty cancels out of the difference.
+missed, so the families' own difficulty cancels out of the difference. F1 can rise while sequences drop
+out of every family, so the curated sequences that both runs or only one of them found stand beside it.
 """
 
 import argparse
@@ -22,6 +23,7 @@ from post_common import family_files_from_metadata
 BOOTSTRAP_DRAWS = 5000
 BOOTSTRAP_SEED = 1
 SAME_F1_MARGIN = 0.01
+MAX_MQC_PAIRS = 100
 PAIRED_FIELDS = [
     "run_a",
     "run_b",
@@ -35,6 +37,14 @@ PAIRED_FIELDS = [
     "n_a_better",
     "n_a_worse",
     "n_within_margin",
+    "sequence_coverage_a",
+    "sequence_coverage_b",
+    "sequence_coverage_difference",
+    "n_sequences_both",
+    "n_sequences_only_a",
+    "n_sequences_only_b",
+    "n_families_a_loses_half",
+    "n_families_b_loses_half",
 ]
 
 
@@ -46,12 +56,14 @@ def parse_args():
     parser.add_argument("--family_metrics", nargs="+", required=True)
     parser.add_argument("--split_merge_summaries", nargs="+", required=True)
     parser.add_argument("--db_coverage_files", nargs="*", default=[])
+    parser.add_argument("--curated_sequences", nargs="+", required=True)
     parser.add_argument("--runtime_files", nargs="*", default=[])
     parser.add_argument("--decoy_stats", nargs="+", required=True)
     parser.add_argument("--original_base_dir", required=True)
     parser.add_argument("--metadata", required=True)
     parser.add_argument("--output_csv", required=True)
     parser.add_argument("--paired_csv", default="paired_comparison.csv")
+    parser.add_argument("--paired_mqc_csv", default="paired_comparison_mqc.csv")
     parser.add_argument("--mqc_csv", default="benchmark_comparison_mqc.csv")
     parser.add_argument(
         "--f1_jaccard_plot",
@@ -101,7 +113,49 @@ def decoy_contamination(decoy_rows):
     return list(totals.values())
 
 
-def paired_rows(samples, metric_rows, families):
+def found_sequences(samples, curated_rows):
+    """{layer: (universe ids, runs x ids)} and {(layer, family): runs x members}, 1 for a found one."""
+    run = {sample: index for index, sample in enumerate(samples)}
+    ids, families, found = {}, {}, {}
+    for row in curated_rows:
+        layer, family, uid = row["db_layer"], row["family"], row["universe_id"]
+        for key in ("all", layer):
+            # A sequence of two curated families counts once per layer.
+            ids.setdefault(key, {}).setdefault(uid, None)
+        families.setdefault((layer, family), {}).setdefault(uid, None)
+        if row["found"] == "1":
+            found.setdefault(uid, set()).add(run[row["sample"]])
+
+    def matrix(uids):
+        # Float: the products below then use the fast matrix routines, and stay exact.
+        cells = np.zeros((len(samples), len(uids)))
+        for column, uid in enumerate(uids):
+            cells[list(found.get(uid, ())), column] = 1
+        return cells
+
+    return (
+        {layer: matrix(uids) for layer, uids in ids.items()},
+        {family: matrix(uids) for family, uids in families.items()},
+    )
+
+
+def shared_sequences(samples, curated_rows, layers):
+    """Per layer: curated sequences each two runs both found, their total, and the families where the
+    first run of a pair holds under half of what the second found."""
+    by_layer, by_family = found_sequences(samples, curated_rows)
+    shared = {}
+    for layer in layers:
+        cells = by_layer.get(layer, np.zeros((len(samples), 0)))
+        loses_half = np.zeros((len(samples), len(samples)), dtype=int)
+        for (family_layer, _family), members in by_family.items():
+            if layer in ("all", family_layer):
+                both = members @ members.T
+                loses_half += both < np.diag(both) / 2
+        shared[layer] = cells @ cells.T, cells.shape[1], loses_half
+    return shared
+
+
+def paired_rows(samples, metric_rows, families, curated_rows):
     """Compare every two runs over the same curated families, `samples` in rank order."""
     column = {key: index for index, key in enumerate(families)}
     run = {sample: index for index, sample in enumerate(samples)}
@@ -112,7 +166,11 @@ def paired_rows(samples, metric_rows, families):
 
     layers = np.array([db_layer for db_layer, _family in families])
     rows = []
-    for layer in ["all", *sorted(set(layers))]:
+    layer_names = ["all", *sorted(set(layers))]
+    shared = shared_sequences(samples, curated_rows, layer_names)
+    for layer in layer_names:
+        found, n_sequences, loses_half = shared[layer]
+        coverage = np.diag(found) / max(n_sequences, 1)
         f1 = best if layer == "all" else best[:, layers == layer]
         n_families = f1.shape[1]
         # One set of draws for all pairs: how often each family is drawn, per draw.
@@ -141,6 +199,14 @@ def paired_rows(samples, metric_rows, families):
                         "n_a_better": better,
                         "n_a_worse": worse,
                         "n_within_margin": n_families - better - worse,
+                        "sequence_coverage_a": f"{coverage[a]:.6f}",
+                        "sequence_coverage_b": f"{coverage[b]:.6f}",
+                        "sequence_coverage_difference": f"{coverage[a] - coverage[b]:.6f}",
+                        "n_sequences_both": int(found[a, b]),
+                        "n_sequences_only_a": int(found[a, a] - found[a, b]),
+                        "n_sequences_only_b": int(found[b, b] - found[a, b]),
+                        "n_families_a_loses_half": int(loses_half[a, b]),
+                        "n_families_b_loses_half": int(loses_half[b, a]),
                     }
                 )
     return rows
@@ -153,9 +219,27 @@ def write_paired(path, rows):
             f"95% interval of {BOOTSTRAP_DRAWS} bootstrap draws of the families, "
             f"seed {BOOTSTRAP_SEED}; margin {SAME_F1_MARGIN}\n"
         )
+        handle.write(
+            "# sequences: curated universe_ids in any family of the run; a_loses_half = families where run_a "
+            "holds fewer than half of the sequences run_b found\n"
+        )
         writer = csv.DictWriter(handle, fieldnames=PAIRED_FIELDS)
         writer.writeheader()
         writer.writerows(rows)
+
+
+def write_paired_mqc(path, rows):
+    """MultiQC keys a table row by its first column, so the two runs share one; `all` rows only."""
+    rows = [row for row in rows if row["db_layer"] == "all"]
+    if len(rows) > MAX_MQC_PAIRS:
+        rows = [row for row in rows if row["run_a"] == rows[0]["run_a"]]
+    fields = PAIRED_FIELDS[PAIRED_FIELDS.index("n_families") :]
+    with Path(path).open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["comparison", *fields])
+        for row in rows:
+            name = f"{row['run_a']} vs {row['run_b']}"
+            writer.writerow([name, *(row[field] for field in fields)])
 
 
 def comparison_frame(scorecards, split_summaries, runtimes=(), decoys=()):
@@ -301,6 +385,8 @@ def main():
     family_metrics = rows_from_files(args.family_metrics)
     split_summaries = rows_from_files(args.split_merge_summaries)
     db_coverage = rows_from_files(args.db_coverage_files)
+    # One file at a time: a wide sweep has millions of these rows.
+    curated = (row for path in args.curated_sequences for row in read_table(path))
     runtimes = rows_from_files(args.runtime_files)
 
     decoys = decoy_contamination(rows_from_files(args.decoy_stats, delimiter=","))
@@ -313,7 +399,9 @@ def main():
 
     comparison = comparison_frame(scorecards, split_summaries, runtimes, decoys)
     samples = comparison["sample"].tolist()
-    write_paired(args.paired_csv, paired_rows(samples, family_metrics, families))
+    paired = paired_rows(samples, family_metrics, families, curated)
+    write_paired(args.paired_csv, paired)
+    write_paired_mqc(args.paired_mqc_csv, paired)
     write_comparison(args.output_csv, comparison)
     write_mqc_csv(args.mqc_csv, comparison)
     plot_f1_jaccard(family_metrics, args.f1_jaccard_plot, samples)

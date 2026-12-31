@@ -3,6 +3,15 @@
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versioning follows
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Added
+
+- `paired_comparison.csv` and a new table in the MultiQC report show, next to the F1 difference of every two
+  runs, the curated sequences found by both, only by one, the difference in `sequence_coverage`, and the
+  curated families where a run holds fewer than half of what the other found. F1 alone can rise while
+  sequences drop out of every family. `post/<sample>/db_coverage/curated_sequences.tsv` lists the sequences.
+
 ## v2.0.0 - 2026-12-24
 
 POST rewritten, PRE reworked. Major because every v1.0.0 parameter was renamed or replaced, and POST

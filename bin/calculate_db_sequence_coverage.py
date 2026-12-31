@@ -56,6 +56,24 @@ def compute_match_stats(originals, found_proteins):
     return rows
 
 
+def write_curated_sequences(path, sample, originals, found):
+    """Every member of every curated family, and whether any generated family holds it."""
+    with Path(path).open("w", newline="") as out:
+        writer = csv.writer(out, delimiter="\t")
+        writer.writerow(["sample", "db_layer", "family", "universe_id", "found"])
+        for family in originals:
+            for universe_id in sorted(family["members"]):
+                writer.writerow(
+                    [
+                        sample,
+                        family["db_layer"],
+                        family["family"],
+                        universe_id,
+                        int(universe_id in found),
+                    ]
+                )
+
+
 def parse_args():
     parser = argparse.ArgumentParser(
         description="Compute DB-level sequence coverage from original hit counts."
@@ -69,6 +87,11 @@ def parse_args():
     parser.add_argument("--pre_universe_fasta", required=True)
     parser.add_argument("--pre_universe_sha256", required=True)
     parser.add_argument("--output", required=True, help="Output TSV path")
+    parser.add_argument(
+        "--sequences_output",
+        default="curated_sequences.tsv",
+        help="Output TSV with one row per curated family member.",
+    )
     parser.add_argument("--sample", default="")
     parser.add_argument("--tool", default="")
     return parser.parse_args()
@@ -80,7 +103,11 @@ def main():
         args.pre_universe_fasta, args.pre_universe_sha256
     )
     found_proteins = load_original_hits(args.original_counts)
-    rows = compute_match_stats(load_original_families(args.originals), found_proteins)
+    originals = load_original_families(args.originals)
+    rows = compute_match_stats(originals, found_proteins)
+    write_curated_sequences(
+        args.sequences_output, args.sample, originals, found_proteins
+    )
 
     with Path(args.output).open("w", newline="") as out:
         writer = csv.DictWriter(

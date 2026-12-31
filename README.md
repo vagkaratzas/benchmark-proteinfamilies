@@ -231,7 +231,7 @@ post/<sample>/reproducibility_stats/   jaccard_similarities.csv, jaccard_qc.tsv,
 post/<sample>/family_metrics/          family_metrics.tsv        (tp/fp/fn, P/R/F1, jaccard)
 post/<sample>/split_merge/             split_merge_summary.tsv, original_overlap_baseline.tsv
 post/<sample>/scorecard/               scorecard.tsv
-post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt
+post/<sample>/db_coverage/             family_coverage.csv, sequence_coverage.txt, curated_sequences.tsv
 post/<sample>/runtime/                 runtime.tsv
 post/comparison/                       benchmark_comparison.csv  <- the ranked answer
                                        paired_comparison.csv     (every two runs, family by family)
@@ -240,6 +240,7 @@ pipeline_info/                         software_versions.yml
 
 - `family_metrics.tsv`: one row for every generated/original pair with a non-empty `universe_id` intersection. `precision_denom=|G|`, `recall_denom=|O|`, `f1` is their harmonic mean, and `jaccard_denom=|G union O|`.
 - `sequence_coverage.txt`: curated sequences recovered per `db_layer`. `input_loss` counts those absent from `input_fasta`, lost before family generation (empty without `input_fasta`).
+- `curated_sequences.tsv`: one row per member of a curated family, with `found` 1 if any generated family holds it.
 - `split_merge_summary.tsv`: directional split/merge counts within each `db_layer`. Split associations use `precision(G,O)`; merge associations use `recall(G,O)`; both require `|G intersect O| >= min_intersection_size`. Two columns measure how far the generated families repeat each other: `n_high_overlap_generated_pairs` (pairs with a member Jaccard >= 0.5) and `multi_family_fraction` (share of the recruited sequences, decoys included, that sit in two or more families). Both are also in `benchmark_comparison.csv`; neither enters the composite.
 - `scorecard.tsv`: an **EXPLORATORY** composite per run using `mean_f1`, `family_coverage`, `sequence_coverage`, `1 - decoy_recruitment_rate`, and `1 - split_merge_rate`, all keyed on `universe_id`.
 - `post/comparison/benchmark_comparison.csv`: the deliverable — one row per tool run, ranked by the
@@ -252,6 +253,15 @@ pipeline_info/                         software_versions.yml
   5000 draws, fixed seed) and the families that `run_a` does better, worse or within 0.01; one row for
   `all` and one per `db_layer`. The interval covers the choice of families, not a rerun of the tool or
   another universe. Not part of the composite.
+
+  **Read F1 and the sequences together.** The best F1 of a family can rise while its sequences drop out of
+  every generated family, for example when two fragments merge and the members of one end up nowhere. So
+  each row also has the `sequence_coverage` of both runs and its difference, the curated sequences found
+  by both runs or only one (`n_sequences_both`, `n_sequences_only_a`, `n_sequences_only_b`), and the
+  curated families where a run holds fewer than half of the sequences that the other found
+  (`n_families_a_loses_half`, `n_families_b_loses_half`). The MultiQC report shows the `all` rows; with
+  more than 100 pairs, only those of the run ranked first.
+
 - Decoy contamination: `curated_count` and `contaminating_decoy_count` in `decoy_stats.csv` count the
   decoys in a family that also holds curated sequences. `benchmark_comparison.csv` sums them as
   `contaminating_decoy_rows`, `n_contaminated_families` and `n_decoy_only_families`. They count MSA
