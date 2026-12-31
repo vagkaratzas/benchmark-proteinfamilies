@@ -25,7 +25,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versio
 ### Changed
 
 - README and guide: results for nf-core/proteinfamilies now show what merging loses, why curated families are missed,
-  and merging and recruiting both at 0.8, on up to eight universes.
+  and merging and recruiting both at 0.8, on eight universes, with the choice of 0.8 for both and its limits.
+  `docs/scores-2026-12/` has the scores, seeds and checksums of every universe and the rules written before the runs.
 
 ## v2.0.0 - 2026-12-24
 

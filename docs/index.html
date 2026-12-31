@@ -578,7 +578,8 @@
         <p>
           <a href="https://nf-co.re/proteinfamilies">nf-core/proteinfamilies</a> can build families in two ways:
           <code>standard</code>, one pass per family, and <code>iterative</code>, which refines each family in up to
-          three rounds. In December 2026 both ran on seven random universes, with 1,050 curated families in all.
+          three rounds. In December 2026 both ran on eight random universes, with 1,200 curated families in all. The
+          first table has the seven universes of the first round.
         </p>
         <div class="card">
           <h3>Which algorithm, and which merge threshold?</h3>
@@ -631,8 +632,8 @@
             </table>
           </div>
           <p class="small">
-            The merge threshold is <code>--family_similarity_min_model_coverage</code>. A missed family counts as 0 in
-            the mean F1.
+            The merge threshold is <code>--family_similarity_min_model_coverage</code>. Recruiting was at 0.9 here. A
+            missed family counts as 0 in the mean F1.
           </p>
         </div>
         <div class="card">
@@ -705,13 +706,19 @@
                   <td>99.5%</td>
                   <td>20.0%</td>
                 </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.8</td>
+                  <td>0.976</td>
+                  <td>99.7%</td>
+                  <td>99.5%</td>
+                  <td>16.4%</td>
+                </tr>
               </tbody>
             </table>
           </div>
-          <p class="small">
-            Recruiting is <code>--recruit_min_model_coverage</code>. <code>iterative</code> with both at 0.8 ran on one
-            universe only, so it is not in the table: its F1 was 0.010 lower than with both at 0.9.
-          </p>
+          <p class="small">Recruiting is <code>--recruit_min_model_coverage</code>.</p>
         </div>
         <div class="card">
           <h3>Why was a family missed?</h3>
@@ -795,46 +802,79 @@
                   <td>3</td>
                   <td>0</td>
                 </tr>
+                <tr>
+                  <th scope="row">iterative</th>
+                  <td>0.8</td>
+                  <td>0.8</td>
+                  <td>23</td>
+                  <td>8</td>
+                  <td>6</td>
+                  <td>6</td>
+                  <td>3</td>
+                  <td>0</td>
+                </tr>
               </tbody>
             </table>
           </div>
         </div>
+        <h3>The choice: 0.8 for both, with open questions</h3>
+        <p>
+          Version 3.1.0 of the pipeline is to have merging and recruiting both at 0.8 by default. The two algorithms
+          share these settings.
+        </p>
         <ul>
           <li>
-            <strong><code>iterative</code> rebuilds families better,</strong> in every one of the seven universes:
-            +0.058 in mean F1 at 0.8 (95% interval 0.048 to 0.067). Most of the gain is on large, diverse families.
+            <strong>For it, <code>standard</code>:</strong> better in every one of the eight universes, +0.020 in mean
+            F1 over 0.9 for both (95% interval 0.015 to 0.025). It finds 92.5% of the curated proteins instead of 89.2%,
+            and splits fewer families.
           </li>
           <li>
-            <strong>Its price is overlap and time.</strong> One sequence in five sits in two or more families, and it
-            uses about 2.2 times the CPU time. F1 does not see overlap, so read both columns.
+            <strong>For it, <code>iterative</code>:</strong> the same F1 within the noise (-0.001, interval -0.004 to
+            0.002), and 16% of its sequences in two or more families instead of 23%. It wins on overlap, not on
+            accuracy.
           </li>
           <li>
-            <strong>F1 can hide a loss.</strong> In <code>standard</code>, merging at 0.8 instead of 0.9 gives the same
-            F1 within the noise and less overlap, but 1,514 fewer of the 171,317 curated proteins come back. In
-            <code>iterative</code> it costs 9.
+            <strong>Against it:</strong> on the eighth universe, the only one that no earlier threshold choice had used,
+            <code>iterative</code> did worse: F1 0.966 instead of 0.976. Over all eight it also has slightly more decoys
+            in families with curated proteins, 99 rows instead of 85.
           </li>
           <li>
-            <strong>Merging loses proteins at 0.9 too:</strong> about 5 of 100 in <code>standard</code>, most of them in
-            PANTHER families.
+            <strong>Not known:</strong> what a looser recruiting limit does to whole proteins. These universes hold
+            single regions, cut out by the databases.
+          </li>
+        </ul>
+        <h3>What else the runs show</h3>
+        <ul>
+          <li>
+            <strong><code>iterative</code> rebuilds families better,</strong> in every universe and at every setting.
+            Most of the gain is on large, diverse families. Its price is overlap, and about 2.2 times the CPU time.
           </li>
           <li>
-            <strong>Recruiting at 0.8 as well helps <code>standard</code>,</strong> in every one of the eight universes:
-            +0.020 in mean F1 (0.015 to 0.025), and fewer families are split. In <code>iterative</code> it did worse on
-            the one universe tried. Both share the setting, so this is not yet advice for a default.
+            <strong>F1 can hide a loss.</strong> In <code>standard</code>, merging at 0.8 while recruiting at 0.9 gives
+            the same F1 as 0.9 for both within the noise, but 1,514 fewer of the 171,317 curated proteins come back.
+            That is why recruiting was tested too.
+          </li>
+          <li>
+            <strong>Merging loses proteins at every setting</strong> in <code>standard</code>: 4 to 6 of 100. With 0.9
+            for both, most of them are in PANTHER families.
           </li>
           <li>
             <strong>Two versions of the clustering step score the same</strong> (<code>--linclust-version 1</code> and
             Linclust2; <code>standard</code>, three universes).
           </li>
         </ul>
+        <h3>Check it yourself</h3>
         <p>
-          Universes 1 to 3 picked the candidate thresholds and universes 4 to 7 decided between them, so none is left to
-          test the final value on. The eighth ran later, on another machine. The proteins are single regions cut out by
-          the databases, not whole proteins.
-          <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies#results-nf-coreproteinfamilies"
-            >All settings, scores per database, intervals and limits</a
-          >
-          are in the README.
+          The <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies#check-it-yourself">README</a> has the
+          commands, seeds, checksums and database files to repeat the runs, and all intervals and limits. You can also
+          take the <a href="scores-2026-12/scores.csv">scores of every universe</a> (CSV) and the
+          <a href="https://github.com/vagkaratzas/benchmark-proteinfamilies/blob/main/docs/scores-2026-12/RULES.md"
+            >rules written before the 0.8 runs</a
+          >.
+        </p>
+        <p class="small">
+          Universes 1 to 7 were used for every threshold choice, so none of them is left to test the final values on.
+          The eighth ran on another machine and a later version of the pipeline.
         </p>
       </section>
 
